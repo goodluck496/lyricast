@@ -178,6 +178,9 @@ export default class App {
   }
 
   public static getBaseUrl(): string {
+    if (App.fileServerPort) {
+      return `http://localhost:${App.fileServerPort}`;
+    }
     if (!App.application.isPackaged) {
       return `http://localhost:${rendererAppPort}`;
     }
@@ -200,7 +203,11 @@ export default class App {
     }
 
     openedWindow.loadURL(urlObject.href).then(() => {
-      if (windowType === AppWindowTypes.MAIN && !App.application.isPackaged) {
+      if (
+        windowType === AppWindowTypes.MAIN &&
+        !App.application.isPackaged &&
+        process.env.LYRICAST_E2E !== '1'
+      ) {
         App.BrowserWindow.getAllWindows()[0].webContents.openDevTools();
       }
     });
@@ -232,7 +239,7 @@ export default class App {
           // App.openedWindows.MAIN.show();
           App.openedWindows.MAIN.focus();
 
-          if (!App.application.isPackaged) {
+          if (!App.application.isPackaged && process.env.LYRICAST_E2E !== '1') {
             // открываем devTools для отладки//
             App.BrowserWindow.getAllWindows()[0].webContents.openDevTools();
           }
@@ -303,7 +310,12 @@ export default class App {
 
     await runDatabaseMigrations();
 
-    if (App.application.isPackaged) {
+    const shouldStartFileServer =
+      App.application.isPackaged ||
+      process.env.LYRICAST_SERVE_STATIC === '1' ||
+      process.env.LYRICAST_E2E === '1';
+
+    if (shouldStartFileServer) {
       try {
         const { server, port } = await startFileServer();
         App.fileServer = server;
@@ -344,17 +356,23 @@ export default class App {
     await clearYouTubeCookies();
 
     const isDev = !app.isPackaged;
+    const isE2E = process.env.LYRICAST_E2E === '1';
 
     App.workers = new WorkersRegistry(
       WORKER_SPECS.map((spec) => ({
         ...spec,
-        devWatch: isDev,
+        devWatch: isDev && !isE2E,
       }))
     );
     registerSvcProtocol(App.workers);
 
+    const defaultTimeout = isE2E ? 15000 : 5000;
+    const workersReadyTimeout = process.env.WORKERS_READY_TIMEOUT_MS
+      ? parseInt(process.env.WORKERS_READY_TIMEOUT_MS, 10)
+      : defaultTimeout;
+
     try {
-      await App.workers.waitAllReady(5000);
+      await App.workers.waitAllReady(workersReadyTimeout);
       console.log('workers are ready!!!');
     } catch (err: any) {
       console.log('workers are not ready!!!', err);

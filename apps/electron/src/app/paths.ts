@@ -31,6 +31,9 @@ export function getSourceDataPath(): string {
  *   C:\\Users\\USER\\AppData\\Roaming\\LyriCast\\lyricast
  */
 export function getUserDataRoot(): string {
+  if (process.env.LYRICAST_USER_DATA_PATH) {
+    return process.env.LYRICAST_USER_DATA_PATH;
+  }
   const base = app.getPath('userData');
   return join(base, app.getName());
 }

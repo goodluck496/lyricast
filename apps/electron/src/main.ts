@@ -6,6 +6,10 @@ import App from './app/app';
 
 export default class Main {
   static initialize() {
+    if (process.env.LYRICAST_USER_DATA_PATH) {
+      app.setPath('userData', process.env.LYRICAST_USER_DATA_PATH);
+    }
+
     // Set basic flag for packaged state; detailed paths are configured in App.onReady
     process.env.IS_PACKAGED = String(app.isPackaged);
 

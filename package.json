@@ -8,7 +8,7 @@
   "scripts": {
     "release": "node tools/release.mjs",
     "changelog": "node tools/generate-changelog.mjs",
-    "start": "concurrently \"npm run _start:browser\" \"npm run _start-all-workers\" \"npm run _start:electron\" --kill-others --force-kill-after 5000",
+    "start": "node tools/start-dev.mjs",
     "prepare:bundled-assets": "node tools/prepare-bundled-assets.mjs",
     "build-win:prepare-npm-node-modules": "node tools/prepare-npm-node-modules.mjs",
     "build-win-PNPM": "npm-run-all build-win:prepare-npm-node-modules prepare:bundled-assets 01__build-win 02__build-win",
@@ -50,7 +50,7 @@
     "noop1": "---  serve section  ---",
     "_browser:serve": "nx run browser:serve",
     "_start:browser": "npm-run-all -c  _browser:serve",
-    "_wait-on-start:browser": "wait-on -v  http://localhost:4200",
+    "_wait-on-start:browser": "wait-on http://localhost:4200",
     "_electron:serve": "nx run electron:serve",
     "_start:electron": "npm-run-all -c _wait-on-start:browser _electron:serve ",
     "_start-all-workers": "concurrently \"npm run songs-worker:build:watch\" \"npm run song-usage-worker:build:watch\" \"npm run bible-worker:build:watch\" \"npm run free-slide-worker:build:watch\" \"npm run asset-worker:build:watch\" \"npm run quiz-worker:build:watch\" --kill-others --force-kill-after 5000",

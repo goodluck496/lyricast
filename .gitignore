@@ -68,3 +68,5 @@ build/*
 
 .openai-api-token
 *.openai-api-token
+
+.env.local

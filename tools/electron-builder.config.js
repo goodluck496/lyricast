@@ -21,7 +21,7 @@ module.exports = {
     "!**/*.map"
   ],
   win: {
-    target: [{ target: 'nsis', arch: ['ia32'] }],
+    target: [{ target: 'nsis', arch: ['x64'] }],
     icon: 'assets/build/icons/lyriicon.ico',
   },
   linux: {
@@ -34,6 +34,7 @@ module.exports = {
   asar: true,
   asarUnpack: [
     '**/*.node',
+    '**/node_modules/@grandi/win32-x64/**',
     '**/better-sqlite3/**',
     '**/chokidar/**',
     '**/@nestjs/axios/**',

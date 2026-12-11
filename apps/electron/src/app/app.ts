@@ -358,26 +358,30 @@ export default class App {
     const isDev = !app.isPackaged;
     const isE2E = process.env.LYRICAST_E2E === '1';
 
-    App.workers = new WorkersRegistry(
-      WORKER_SPECS.map((spec) => ({
-        ...spec,
-        devWatch: isDev && !isE2E,
-      }))
-    );
-    registerSvcProtocol(App.workers);
-
     const defaultTimeout = isE2E ? 15000 : 5000;
     const workersReadyTimeout = process.env.WORKERS_READY_TIMEOUT_MS
       ? parseInt(process.env.WORKERS_READY_TIMEOUT_MS, 10)
       : defaultTimeout;
 
     try {
+      App.workers = new WorkersRegistry(
+        WORKER_SPECS.map((spec) => ({
+          ...spec,
+          devWatch: isDev && !isE2E,
+        }))
+      );
+      registerSvcProtocol(App.workers);
       await App.workers.waitAllReady(workersReadyTimeout);
       console.log('workers are ready!!!');
-    } catch (err: any) {
-      console.log('workers are not ready!!!', err);
-      App.workers.disposeAll();
-      App.application.quit();
+    } catch (error) {
+      console.error(
+        'LYRICAST_WORKERS_START_FAILED Не удалось запустить воркеры Electron.',
+        error
+      );
+      App.workers?.disposeAll();
+      App.fileServer?.close();
+      App.application.exit(1);
+      return;
     }
 
 

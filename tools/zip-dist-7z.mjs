@@ -13,7 +13,7 @@ const forAll = process.argv.slice(2).toString().match(/all/i);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_PATH = path.join(__dirname, '..', 'dist');
 const FOLDERS_TO_ZIP = [
-  { type: 'win', name: 'win-ia32-unpacked' },
+  { type: 'win', name: 'win-unpacked' },
   { type: 'linux', name: 'linux-unpacked' },
 ]; // Папки для архивации
 const USE_PARALLEL = true; // Параллельная архивация

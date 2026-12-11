@@ -134,9 +134,6 @@ export interface TextDefaults {
   /** Отступ от краев блока при подборе размера (в пикселях) */
   fitMargin: number;
 
-  /** Окно поиска оптимального размера шрифта (в пикселях) */
-  fitWindow: number;
-
   /** Количество шагов мертвой зоны для стабилизации подбора */
   deadbandSteps: number;
 }
@@ -193,7 +190,6 @@ export const DEFAULT_CONFIG: EditorConfig = {
     lineHeight: 1.18,
     fitStep: 2,
     fitMargin: 8,
-    fitWindow: 32,
     deadbandSteps: 1,
   },
 };

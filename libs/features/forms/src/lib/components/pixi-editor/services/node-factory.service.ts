@@ -77,7 +77,6 @@ export class NodeFactoryService {
         }
 
         const textNode = new TextNode(
-          this.app,
           this.textFit,
           this.assetStorage,
           isCastingMode
@@ -212,7 +211,6 @@ export class NodeFactoryService {
 
     if (src instanceof TextNode) {
       const n = new TextNode(
-        this.app,
         this.textFit,
         this.assetStorage,
         isCastingMode

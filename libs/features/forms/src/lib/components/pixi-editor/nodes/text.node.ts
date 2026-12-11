@@ -1,7 +1,6 @@
 
 import { BackgroundHostNode, NodeBackgroundManager } from '../mixins/background-manager';
 import {
-  Application,
   BlurFilter,
   Graphics,
   HTMLText,
@@ -51,13 +50,13 @@ export class TextNode extends NodeBase implements BackgroundHostNode {
   private fitScheduled = false;
   private editingActive = false;
   private lastLayoutSignature = '';
+  private pendingLayout?: { signature: string; task: Promise<void> };
   public readonly textDisplay: HTMLText; // <-- Объявить тип без инициализации
   private readonly shadowDisplay: HTMLText;
   private readonly bgG = new Graphics(); // Keep for solid fill drawing
   private backgroundManager: NodeBackgroundManager; // New manager instance
 
   constructor(
-    private readonly app: Application,
     private readonly fitter: TextFitService,
     private readonly assetStorage: AssetStorageService,
     isCastingMode = false
@@ -121,6 +120,7 @@ export class TextNode extends NodeBase implements BackgroundHostNode {
    * Used for restoring a node from a serialized state.
    */
   applyFixedSize(size: number) {
+    this.pendingLayout = undefined;
     this.lastCalculatedFontSize = size;
     this.lastLayoutSignature = this.createLayoutSignature();
     this.textDisplay.text = this.textHtml;
@@ -296,37 +296,18 @@ export class TextNode extends NodeBase implements BackgroundHostNode {
    * If the text overflows, it triggers a full `layout()` pass to find a new, smaller font size.
    */
   private async reflowOrFit() {
-    // 1. Try to apply current font size with new width.
-    this.textDisplay.text = this.textHtml;
-    this.textDisplay.style = new HTMLTextStyle({
-      fontFamily: this.style.font,
-      fontWeight: normalizeFontWeight(this.style.weight),
-      align: this.style.align,
-      wordWrap: true,
-      breakWords: false,
-      whiteSpace: 'normal',
-      fill: this.style.color,
-      fontSize: this.lastCalculatedFontSize,
-      lineHeight: this.lastCalculatedFontSize * this.style.lineHeight,
-      wordWrapWidth: Math.max(4, this.w - this.padding * 2),
-      cssOverrides: this.createCssOverrides(),
-    });
-    this.applyShadowDisplayStyle(this.lastCalculatedFontSize);
+    if (this.destroyed || this.fitScheduled) return;
+    const signature = this.createLayoutSignature();
+    if (signature === this.lastLayoutSignature || signature === this.pendingLayout?.signature) return;
 
-    // Give Pixi a frame to update the text's metrics
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => resolve())
-    );
-
+    this.applyFixedSize(this.lastCalculatedFontSize);
+    const innerW = Math.max(4, this.w - this.padding * 2);
     const innerH = Math.max(4, this.h - this.padding * 2);
     const fitMargin = DEFAULT_CONFIG.defaults.fitMargin;
+    const { width, height } = this.textDisplay.getLocalBounds();
 
-    // 2. Check if it fits vertically.
-    if (this.textDisplay.height <= innerH - fitMargin) {
-      // It fits! Just update the position and we're done.
-      this.updateTextPosition();
-    } else {
-      // 3. It doesn't fit. Fall back to the original layout logic to find a new font size.
+    if (width > innerW - fitMargin || height > innerH - fitMargin) {
+      this.lastLayoutSignature = '';
       await this.layout();
     }
   }
@@ -362,57 +343,51 @@ export class TextNode extends NodeBase implements BackgroundHostNode {
    * Perform text layout and font size fitting for the current content and box size.
    * Uses TextFitService.fitBinary to compute an optimal font size, then positions the Pixi Text.
    */
-  async layout() {
-    const nextLayoutSignature = this.createLayoutSignature();
-    if (
-      nextLayoutSignature === this.lastLayoutSignature &&
-      this.lastCalculatedFontSize > 0
-    ) {
-      this.applyFixedSize(this.lastCalculatedFontSize);
-      return;
+  async layout(): Promise<void> {
+    if (this.destroyed) return;
+
+    const signature = this.createLayoutSignature();
+    if (signature === this.lastLayoutSignature) return;
+    if (signature === this.pendingLayout?.signature) {
+      return this.pendingLayout.task;
     }
 
-    this.textDisplay.text = this.textHtml;
+    const isCurrent = (): boolean =>
+      this.pendingLayout?.task === task &&
+      !this.destroyed &&
+      this.createLayoutSignature() === signature;
 
-    const size = await this.fitter.fitBinary({
-      app: this.app,
-      text: this.textHtml,
-      boxW: this.w,
-      boxH: this.h,
-      padding: this.padding,
-      baseStyle: { fill: this.style.color },
-      min: this.style.min,
-      max: this.style.max,
-      step: DEFAULT_CONFIG.defaults.fitStep,
-      fitMargin: DEFAULT_CONFIG.defaults.fitMargin,
-      family: this.style.font,
-      weight: this.style.weight,
-      align: this.style.align,
-      lineHeight: this.style.lineHeight,
-      hint: this.lastCalculatedFontSize,
-      window: DEFAULT_CONFIG.defaults.fitWindow,
-      deadbandSteps: DEFAULT_CONFIG.defaults.deadbandSteps,
-    });
-
-    this.lastCalculatedFontSize = size;
-    this.lastLayoutSignature = nextLayoutSignature;
-
-    this.textDisplay.style = new HTMLTextStyle({
-      fontFamily: this.style.font,
-      fontWeight: normalizeFontWeight(this.style.weight),
-      align: this.style.align,
-      wordWrap: true,
-      breakWords: false,
-      whiteSpace: 'normal',
-      fill: this.style.color,
-      lineHeight: size * this.style.lineHeight,
-      fontSize: size,
-      wordWrapWidth: Math.max(4, this.w - this.padding * 2),
-      cssOverrides: this.createCssOverrides(),
-    });
-    this.applyShadowDisplayStyle(size);
-
-    this.updateTextPosition();
+    const task: Promise<void> = this.fitter
+      .fitBinary({
+        text: this.textHtml,
+        boxW: this.w,
+        boxH: this.h,
+        padding: this.padding,
+        baseStyle: { fill: this.style.color },
+        min: this.style.min,
+        max: this.style.max,
+        step: DEFAULT_CONFIG.defaults.fitStep,
+        fitMargin: DEFAULT_CONFIG.defaults.fitMargin,
+        family: this.style.font,
+        weight: this.style.weight,
+        align: this.style.align,
+        lineHeight: this.style.lineHeight,
+        hint: this.lastCalculatedFontSize,
+        deadbandSteps: DEFAULT_CONFIG.defaults.deadbandSteps,
+        isCurrent,
+      })
+      .then((size) => {
+        if (isCurrent()) {
+          this.applyFixedSize(size);
+        }
+      })
+      .finally(() => {
+        if (this.pendingLayout?.task === task) {
+          this.pendingLayout = undefined;
+        }
+      });
+    this.pendingLayout = { signature, task };
+    return task;
   }
 
   private createLayoutSignature(): string {

@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { Application, Assets, HTMLText } from 'pixi.js';
+import { Assets, HTMLText } from 'pixi.js';
 import { Align, EDITOR_CONFIG, EditorConfig } from '../types';
+import { normalizeFontWeight } from '../utils/text-utils';
 import { EditorUtilsService } from './editor-utils.service';
 import * as FontFaceObserver from 'fontfaceobserver';
 
@@ -77,7 +78,6 @@ export class TextFitService {
 
 
   async fitBinary(options: {
-    app: Application;
     text: string;
     boxW: number;
     boxH: number;
@@ -92,11 +92,10 @@ export class TextFitService {
     align?: Align;
     lineHeight?: number;
     hint?: number;
-    window?: number;
     deadbandSteps?: number;
+    isCurrent: () => boolean;
   }): Promise<number> {
     const {
-      app,
       text,
       baseStyle,
       min = this.cfg.defaults.textMin,
@@ -108,7 +107,6 @@ export class TextFitService {
       align = this.cfg.defaults.align,
       lineHeight = this.cfg.defaults.lineHeight,
       hint,
-      window = this.cfg.defaults.fitWindow,
       deadbandSteps = this.cfg.defaults.deadbandSteps,
     } = options;
 
@@ -116,46 +114,10 @@ export class TextFitService {
     const innerH = Math.max(4, options.boxH - options.padding * 2);
     if (innerW <= 6 || innerH <= 6) return min;
 
-    // Normalize font weight into a safe string literal that Pixi expects
-    type NumericWeightString =
-      | '100'
-      | '200'
-      | '300'
-      | '400'
-      | '500'
-      | '600'
-      | '700'
-      | '800'
-      | '900';
-    type FontWeightKeyword = 'normal' | 'bold' | 'bolder' | 'lighter';
-    type FontWeightValue = NumericWeightString | FontWeightKeyword;
-    const normalizeFontWeight = (w: string): FontWeightValue => {
-      const s = String(w).trim().toLowerCase();
-      if (s === 'normal' || s === 'bold' || s === 'bolder' || s === 'lighter')
-        return s as FontWeightKeyword;
-      const n = Number(s);
-      const allowed: NumericWeightString[] = [
-        '100',
-        '200',
-        '300',
-        '400',
-        '500',
-        '600',
-        '700',
-        '800',
-        '900',
-      ];
-      const nearest = Number.isFinite(n)
-        ? (String(
-            Math.min(900, Math.max(100, Math.round(n / 100) * 100))
-          ) as NumericWeightString)
-        : '400';
-      return allowed.includes(nearest as NumericWeightString)
-        ? (nearest as NumericWeightString)
-        : '400';
-    };
     const normalizedWeight = normalizeFontWeight(weight);
     await this.ensureFontLoaded(family, normalizedWeight, max);
+
+    if (!options.isCurrent() || max <= min) return min;
 
     const probe = new HTMLText({
       text,
@@ -175,94 +137,47 @@ export class TextFitService {
         cssOverrides: this.buildHtmlCssOverrides(family),
       },
     });
-    probe.visible = false;
-    app.stage.addChild(probe);
-
-    const setStyle = (fs: number) => {
-      type MutableTextStyle = {
-        fontSize: number;
-        lineHeight: number;
-        wordWrap: boolean;
-        breakWords: boolean;
-        whiteSpace: string;
-        wordWrapWidth: number;
-      };
-      const s = probe.style as unknown as MutableTextStyle;
-      s.fontSize = fs;
-      s.lineHeight = fs * lineHeight;
-      s.wordWrap = true;
-      s.breakWords = false;
-      s.whiteSpace = 'normal';
-      s.wordWrapWidth = innerW;
+    // HTMLText bounds are measured synchronously, including off stage.
+    const fitsAt = (fontSize: number): boolean => {
+      probe.style.fontSize = fontSize;
+      probe.style.lineHeight = fontSize * lineHeight;
+      const { width, height } = probe.getLocalBounds();
+      return width <= innerW - fitMargin && height <= innerH - fitMargin;
     };
 
-    const rafOnce = () =>
-      new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
-    setStyle(Math.max(min, Math.min(max, hint ?? min)));
-    await rafOnce();
-
-    let lo = min;
-    let hi = max;
-
-    if (typeof hint === 'number' && !Number.isNaN(hint)) {
-      lo = Math.max(min, Math.floor((hint - window) / step) * step);
-      hi = Math.min(max, Math.ceil((hint + window) / step) * step);
-    }
-
-    const fitsAt = async (fontSize: number): Promise<boolean> => {
-      setStyle(fontSize);
-      await rafOnce();
-      return (
-        probe.width <= innerW - fitMargin && probe.height <= innerH - fitMargin
-      );
-    };
-
-    const searchBestFit = async (
-      rangeMin: number,
-      rangeMax: number,
-      initialBest: number
-    ): Promise<number> => {
-      let searchLo = rangeMin;
-      let searchHi = rangeMax;
-      let bestFit = initialBest;
-
-      while (searchLo <= searchHi) {
-        const mid = Math.round((searchLo + searchHi) / 2 / step) * step;
-        // eslint-disable-next-line no-await-in-loop
-        const fits = await fitsAt(mid);
-        if (fits) {
-          bestFit = mid;
-          searchLo = mid + step;
-        } else {
-          searchHi = mid - step;
+    try {
+      let best = max;
+      if (!fitsAt(max)) {
+        let low = 0;
+        let high = Math.ceil((max - min) / step) - 1;
+        best = min;
+        while (low <= high) {
+          const index = Math.floor((low + high) / 2);
+          const size = min + index * step;
+          if (fitsAt(size)) {
+            best = size;
+            low = index + 1;
+          } else {
+            high = index - 1;
+          }
         }
       }
 
-      return bestFit;
-    };
-
-    let best = await searchBestFit(lo, hi, lo);
-
-    if (typeof hint === 'number' && !Number.isNaN(hint) && best >= hi && hi < max) {
-      const expandedLo = Math.min(max, hi + step);
-      best = await searchBestFit(expandedLo, max, best);
-    }
-
-    if (typeof hint === 'number' && !Number.isNaN(hint)) {
-      const near = Math.abs(best - hint) <= deadbandSteps * step;
-      if (near) {
-        setStyle(hint);
-        await rafOnce();
-        const ok =
-          probe.width <= innerW - fitMargin &&
-          probe.height <= innerH - fitMargin;
-        if (ok) best = hint;
+      if (
+        hint !== undefined &&
+        hint !== best &&
+        hint >= min &&
+        hint <= max &&
+        Math.abs(best - hint) <= deadbandSteps * step &&
+        fitsAt(hint)
+      ) {
+        return hint;
       }
-    }
 
-    probe.destroy({ children: true });
-    return best;
+      return best;
+    } finally {
+      probe.destroy();
+    }
   }
 
   async ensureFontLoaded(

@@ -35,7 +35,7 @@ export class TextPlugin implements EditorPlugin {
     ctx.bus.commands$.pipe(filter((command) => command.t === 'ADD_TEXT'), takeUntil(this.destroy$)).subscribe((cmd) => {
       const addText = cmd as Extract<EditorCommand, { t: 'ADD_TEXT' }>;
       const sceneBounds = ctx.getSceneBounds();
-      const textNode = new TextNode(ctx.app, this.fitter, this.assetStorage);
+      const textNode = new TextNode(this.fitter, this.assetStorage);
       textNode.x = addText.x ?? 0;
       textNode.y = addText.y ?? 0;
       textNode.style = { ...ctx.store.snapshot((state) => state.ui) };
@@ -158,7 +158,6 @@ export class TextPlugin implements EditorPlugin {
             node.style.actualFontSize = fontSize;
             node.style.min = fontSize;
             node.style.max = fontSize;
-            node.applyFixedSize(fontSize);
             requiresRefit = false;
           }
           // if (patch.list != null) node.style.list = !!patch.list;

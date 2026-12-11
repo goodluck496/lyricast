@@ -1,18 +1,11 @@
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, NativeImage, Session, WebContents, WebFrameMain } from 'electron';
 import App, { DEFAULT_WEB_PREF } from '../app';
-import { OutputChannelConfig, OutputRole } from '@lyri-cast/common-electron';
+import {
+  NdiPreviewCursor, NdiPreviewFrame, NdiPreviewInput, NdiStreamConfig, OutputChannelConfig,
+} from '@lyri-cast/common-electron';
+import { NdiPreviewInputForwarder } from './ndi-preview-input';
 
 declare const __non_webpack_require__: any;
-
-export interface NdiStreamConfig {
-  streamName: string;
-  channelId: string;
-  role: OutputRole;
-  fps?: number;
-  width?: number;
-  height?: number;
-  hasAlpha?: boolean;
-}
 
 export interface NdiStatus {
   available: boolean;
@@ -26,6 +19,9 @@ interface ActiveStreamSession {
   sender: any;
   offscreenWindow: BrowserWindow;
   active: boolean;
+  previewFrame?: NativeImage;
+  previewRevision: number;
+  previewInput?: NdiPreviewInputForwarder;
 }
 
 export class NdiBroadcasterService {
@@ -33,6 +29,8 @@ export class NdiBroadcasterService {
   private isNdiAvailable = false;
   private activeStreams = new Map<string, ActiveStreamSession>();
   private grandi: any = null;
+  private readonly captureSessions = new WeakSet<Session>();
+  private readonly pendingAudioCaptures = new WeakSet<WebFrameMain>();
 
   public static getInstance(): NdiBroadcasterService {
     if (!NdiBroadcasterService.instance) {
@@ -122,6 +120,7 @@ export class NdiBroadcasterService {
       const sender = await this.grandi.send({
         name: config.streamName,
         clockVideo: true,
+        clockAudio: false,
       });
 
       const width = config.width || (config.height === 720 ? 1280 : 1920);
@@ -138,6 +137,10 @@ export class NdiBroadcasterService {
         webPreferences: {
           ...DEFAULT_WEB_PREF,
           offscreen: true,
+          backgroundThrottling: false,
+          nodeIntegration: false,
+          sandbox: false,
+          autoplayPolicy: 'no-user-gesture-required',
         },
       });
 
@@ -148,23 +151,43 @@ export class NdiBroadcasterService {
       App.openedWindowTypesByProcess[procId] = 'CASTING' as any;
 
       // Determine target route according to role
-      const baseUrl = App.getBaseUrl();
-      let targetPath = `/bible/casting?channelId=${encodeURIComponent(config.channelId)}`;
-      if (config.role === 'stage') {
-        targetPath = `/stage-display?channelId=${encodeURIComponent(config.channelId)}`;
+      const targetUrl = new URL(App.getBaseUrl());
+      targetUrl.pathname = '/bible-feature/casting';
+      targetUrl.searchParams.set('channelId', config.channelId);
+      if (config.role === 'main' && config.castingPath?.length) {
+        targetUrl.pathname = '/' + config.castingPath.map(encodeURIComponent).join('/');
+      } else if (config.role === 'stage') {
+        targetUrl.pathname = '/stage-display';
       } else if (config.role === 'secondary_bible') {
-        targetPath = `/bible/casting?role=secondary_bible&channelId=${encodeURIComponent(config.channelId)}`;
+        targetUrl.searchParams.set('role', config.role);
       } else if (config.role === 'lower_third') {
-        targetPath = `/obs/${encodeURIComponent(config.channelId)}`;
+        targetUrl.pathname = `/obs/${encodeURIComponent(config.channelId)}`;
       }
 
-      await offscreenWin.loadURL(`${baseUrl}#${targetPath}`);
       offscreenWin.webContents.setFrameRate(fps);
 
       let isSending = false;
+      const session: ActiveStreamSession = {
+        config,
+        sender,
+        offscreenWindow: offscreenWin,
+        active: true,
+        previewRevision: 0,
+      };
+      let frameErrorReported = false;
+      const reportFrameError = (error: unknown) => {
+        if (!frameErrorReported) {
+          console.error(`[NDI] Failed to send video for "${config.streamName}":`, error);
+          frameErrorReported = true;
+        }
+      };
 
       // Handle paint events from virtual offscreen renderer
       offscreenWin.webContents.on('paint', (_event, _dirty, image) => {
+        if (!image.isEmpty()) {
+          session.previewFrame = image;
+          session.previewRevision++;
+        }
         if (!sender || isSending) return;
         const size = image.getSize();
         if (size.width === 0 || size.height === 0) return;
@@ -184,21 +207,38 @@ export class NdiBroadcasterService {
               lineStrideBytes: size.width * 4,
               data: bitmap,
             })
-            .catch(() => {})
+            .catch(reportFrameError)
             .finally(() => {
               isSending = false;
             });
-        } catch {
+        } catch (error) {
+          reportFrameError(error);
           isSending = false;
         }
       });
 
-      this.activeStreams.set(config.channelId, {
-        config,
-        sender,
-        offscreenWindow: offscreenWin,
-        active: true,
+      this.activeStreams.set(config.channelId, session);
+      offscreenWin.once('closed', () => {
+        App.castingWindowProcessIds.delete(procId);
+        delete App.openedWindowTypesByProcess[procId];
+        if (App.castingWindows.get(config.channelId) === offscreenWin) {
+          App.castingWindows.delete(config.channelId);
+        }
+        if (this.activeStreams.get(config.channelId) === session) {
+          this.activeStreams.delete(config.channelId);
+        }
+        sender.destroy();
       });
+      try {
+        await offscreenWin.loadURL(targetUrl.href);
+        offscreenWin.webContents.invalidate();
+        void this.startAudioCapture(offscreenWin.webContents).catch((error) => {
+          console.error(`[NDI] Не удалось захватить звук "${config.streamName}".`, error);
+        });
+      } catch (error) {
+        if (!offscreenWin.isDestroyed()) offscreenWin.destroy();
+        throw error;
+      }
 
       console.log(
         `[NDI] Stream "${config.streamName}" is now LIVE on local network at ${width}x${height} @ ${fps}fps!`
@@ -217,21 +257,107 @@ export class NdiBroadcasterService {
     const session = this.activeStreams.get(channelId);
     if (!session) return;
 
-    try {
-      if (session.offscreenWindow && !session.offscreenWindow.isDestroyed()) {
-        const procId = session.offscreenWindow.webContents.getProcessId();
-        App.castingWindowProcessIds.delete(procId);
-        delete App.openedWindowTypesByProcess[procId];
-        session.offscreenWindow.destroy();
-      }
-      App.castingWindows.delete(channelId);
-      session.sender?.destroy?.();
-    } catch (e) {
-      console.error(`[NDI] Error destroying stream ${channelId}:`, e);
+    if (!session.offscreenWindow.isDestroyed()) {
+      session.offscreenWindow.destroy();
     }
-
-    this.activeStreams.delete(channelId);
     console.log(`[NDI] Stopped stream for channel ${channelId}`);
+  }
+
+  public hasDedicatedRoute(channelId: string): boolean {
+    const session = this.activeStreams.get(channelId);
+    return !!session && session.config.role !== 'main';
+  }
+
+  public getPreviewFrame(channelId: string, cursor?: NdiPreviewCursor): NdiPreviewFrame {
+    const session = this.freeSlidePreview(channelId);
+    if (!session?.previewFrame) return { kind: 'waiting' };
+
+    const windowId = session.offscreenWindow.webContents.id;
+    const revision = session.previewRevision;
+    if (cursor?.windowId === windowId && cursor.revision === revision) return { kind: 'unchanged' };
+    const image = session.previewFrame;
+    const width = image.getSize().width;
+    const preview = width > 960 ? image.resize({ width: 960 }) : image;
+    return {
+      kind: 'frame',
+      cursor: { windowId, revision },
+      jpeg: preview.toJPEG(75).toString('base64'),
+    };
+  }
+
+  public sendPreviewInput(channelId: string, input: NdiPreviewInput): void {
+    const session = this.freeSlidePreview(channelId);
+    if (!session || !input || !['move', 'down', 'up', 'wheel'].includes(input.type)
+      || !Number.isFinite(input.x) || !Number.isFinite(input.y)) return;
+
+    const contents = session.offscreenWindow.webContents;
+    if (contents.id !== input.windowId) return;
+    const [width, height] = session.offscreenWindow.getContentSize();
+    const zoom = contents.getZoomFactor();
+    const x = Math.max(0, Math.min(Math.floor(width / zoom) - 1, Math.floor(input.x * width / zoom)));
+    const y = Math.max(0, Math.min(Math.floor(height / zoom) - 1, Math.floor(input.y * height / zoom)));
+    try {
+      session.previewInput ??= new NdiPreviewInputForwarder(contents);
+      session.previewInput.send({
+        ...input,
+        deltaX: this.previewWheelDelta(input.deltaX),
+        deltaY: this.previewWheelDelta(input.deltaY),
+      }, { x, y });
+    } catch (error) {
+      console.warn('[NDI] Не удалось подключить управление превью', error);
+    }
+  }
+
+  private freeSlidePreview(channelId: string): ActiveStreamSession | undefined {
+    const session = this.activeStreams.get(channelId);
+    if (!session || session.offscreenWindow.isDestroyed()) return;
+    const url = session.offscreenWindow.webContents.getURL();
+    if (!URL.canParse(url)) return;
+    const { origin, pathname } = new URL(url);
+    if (origin === new URL(App.getBaseUrl()).origin && pathname === '/free-slider-feature/casting') {
+      return session;
+    }
+  }
+
+  private previewWheelDelta(delta = 0): number {
+    return Number.isFinite(delta) ? Math.max(-1000, Math.min(1000, delta)) : 0;
+  }
+
+  private async startAudioCapture(contents: WebContents): Promise<void> {
+    const session = contents.session;
+    if (!this.captureSessions.has(session)) {
+      session.setDisplayMediaRequestHandler(({ frame, audioRequested, videoRequested }, respond) => {
+        if (frame && audioRequested && videoRequested && this.pendingAudioCaptures.delete(frame)) {
+          respond({ video: frame, audio: frame });
+        } else {
+          respond({});
+        }
+      });
+      this.captureSessions.add(session);
+    }
+    const frame = contents.mainFrame;
+    this.pendingAudioCaptures.add(frame);
+    try {
+      await contents.executeJavaScript('window.startLyricastNdiAudioCapture()', true);
+    } finally {
+      this.pendingAudioCaptures.delete(frame);
+    }
+  }
+
+  public async sendAudio(contents: WebContents, pcm: unknown, sampleRate: unknown): Promise<void> {
+    const session = [...this.activeStreams.values()].find(
+      (stream) => stream.offscreenWindow.webContents === contents
+    );
+    if (!session || !(pcm instanceof Float32Array) || pcm.length !== 2048 || sampleRate !== 48000) return;
+    const channelStrideBytes = pcm.byteLength / 2;
+    await session.sender.audio({
+      sampleRate,
+      channels: 2,
+      samples: pcm.length / 2,
+      channelStrideBytes,
+      data: Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength),
+      fourCC: this.grandi.FourCC.FLTp,
+    });
   }
 
   public stopAll(): void {

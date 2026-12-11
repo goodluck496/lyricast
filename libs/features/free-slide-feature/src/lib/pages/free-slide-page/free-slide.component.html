@@ -1,88 +1,71 @@
 <lyri-page-container [pagePath]="$pagePath()">
 
-  <ng-template [pTemplate]="PAGE_CONTAINER_TEMPLATES.PAGE_HEADER">
-    <div class="free-slide__page-header">
-      <button pButton pRipple (click)="window.history.back()">Назад</button>
-      <button
-        pButton
-        pRipple
-        severity="secondary"
-        icon="pi pi-download"
-        label="Экспорт PPTX"
-        (click)="onExportPptx()"
-      ></button>
-    </div>
-  </ng-template>
-
   <ng-container page-content>
 
-    <div class="free-slide__page-wrapper">
-      <div class="free-slide__preview-list-wrapper">
-        <ng-scrollbar>
-          <div class="free-slide__preview-list" cdkDropList (cdkDropListDropped)="onSlidesDrop($event)" lyriCtrlDragCopy>
-            @for (slide of slides$ | async; track slide.id) {
-              <div cdkDrag>
-                <lyri-preview-slide
-                  [slide]="slide"
-                  [selected]="slide.index === currentSlideIndex"
-                  class="free-slide__preview-slide"
-                  [class.selected]="slide.index === currentSlideIndex"
-                  (click)="onSelectSlide(slide)"
-                >
-                </lyri-preview-slide>
-              </div>
-            }
-          </div>
-        </ng-scrollbar>
+    <form class="free-slide" [formGroup]="slideForm">
+      <div class="free-slide__header">
+        <button pButton pRipple type="button" severity="secondary" (click)="window.history.back()">Назад</button>
+        <span>{{ currentSlideIndex + 1 }}.</span>
+        <input pInputText formControlName="name" class="free-slide__name-input" aria-label="Название слайда" />
+        <button pButton pRipple type="button" severity="secondary" icon="pi pi-copy"
+          aria-label="Дублировать текущий слайд" title="Дублировать текущий слайд"
+          (click)="onDuplicateSlide()"></button>
+        <button pButton pRipple type="button" severity="secondary" icon="pi pi-download"
+          label="Экспорт PPTX" (click)="onExportPptx()"></button>
       </div>
-      <div class="free-slide__contents">
-        <form [formGroup]="slideForm">
-        <p-card class="free-slide">
-          <ng-template pTemplate="header">
-            <div class="free-slide__header">
-              {{ currentSlideIndex + 1 }}. <input pInputText
-                                              formControlName="name"
-                                              class="free-slide__name-input" />
-            </div>
 
-          </ng-template>
+      <lyri-pixi-slide-editor-v2
+        (applyTextStylesToAll)="onApplyTextStylesToAll($event)"
+      ></lyri-pixi-slide-editor-v2>
 
-          <lyri-pixi-slide-editor-v2
-            (applyTextStylesToAll)="onApplyTextStylesToAll($event)"
-          ></lyri-pixi-slide-editor-v2>
-
-          <p-confirmpopup></p-confirmpopup>
-
-          <ng-template pTemplate="footer">
-            <div class="free-slide__footer">
-              <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-                <div class="flex gap-2">
-                  <button pButton (click)="onAddNewSlide()">Добавить еще слайд</button>
-                  <button pButton (click)="onDuplicateSlide()" class="p-button-secondary">Дублировать</button>
-                </div>
-                <div>
-                  @if (currentSlideIndex === 0) {
-                    <button pButton severity="danger" (click)="onResetSlide()">
-                      Сбросить
-                    </button>
-                  } @else {
-                    <button pButton severity="danger" (click)="onDeleteSelected()">
-                      Удалить
+      <footer class="free-slide__footer">
+        @if (deleteSlideError()) {
+          <div role="alert">Не удалось удалить слайд. Попробуйте ещё раз.</div>
+        }
+        <ng-scrollbar class="free-slide__preview-scroll" orientation="horizontal" visibility="visible"
+          cdkScrollable tabindex="0" role="region" aria-label="Слайды презентации"
+          (wheel)="onSlideStripWheel($event)">
+          @let slides = (slides$ | async) ?? [];
+          <div class="free-slide__strip">
+            <div class="free-slide__preview-list" cdkDropList cdkDropListOrientation="horizontal"
+              (cdkDropListDropped)="onSlidesDrop($event)" lyriCtrlDragCopy>
+              @for (slide of slides; track slide.id) {
+                <div class="free-slide__tile" cdkDrag>
+                  <div *cdkDragPlaceholder class="free-slide__drop-placeholder" aria-hidden="true"></div>
+                  <button type="button" cdkDragHandle class="free-slide__preview-slide"
+                    [class.selected]="slide.id === currentSlideId"
+                    [attr.aria-current]="slide.id === currentSlideId ? 'true' : null"
+                    [attr.aria-label]="'Выбрать слайд ' + (slide.index + 1) + ': ' + slide.name"
+                    (click)="onSelectSlide(slide)">
+                    <lyri-preview-slide [slide]="slide" [selected]="slide.id === currentSlideId" />
+                  </button>
+                  <button pButton type="button" severity="secondary" [rounded]="true"
+                    class="free-slide__tile-action free-slide__tile-action--reset"
+                    [attr.aria-label]="'Сбросить слайд ' + (slide.index + 1)" title="Сбросить слайд"
+                    (click)="onResetSlide(slide)">
+                    <i class="pi pi-refresh" aria-hidden="true"></i>
+                  </button>
+                  @if (slides.length > 1) {
+                    <button pButton type="button" severity="danger" [rounded]="true"
+                      class="free-slide__tile-action free-slide__tile-action--delete"
+                      [attr.aria-label]="'Удалить слайд ' + (slide.index + 1)" title="Удалить слайд"
+                      (click)="confirmDeleteSlide(slide, $event)">
+                      <i class="pi pi-times" aria-hidden="true"></i>
                     </button>
                   }
-
                 </div>
-
-              </div>
+              }
             </div>
-
-          </ng-template>
-
-        </p-card>
-        </form>
-      </div>
-    </div>
-
+            <button pButton type="button" severity="success" icon="pi pi-plus"
+              class="free-slide__add-slide" aria-label="Добавить слайд" title="Добавить слайд"
+              (click)="onAddNewSlide()"></button>
+          </div>
+        </ng-scrollbar>
+      </footer>
+    </form>
+    <p-confirmpopup></p-confirmpopup>
+    <p-confirmpopup key="delete-slide" defaultFocus="reject" styleClass="free-slide-delete-popup"
+      [style]="deletePopupPosition"></p-confirmpopup>
 
   </ng-container>
 

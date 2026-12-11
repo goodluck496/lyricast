@@ -126,6 +126,12 @@ export const TRANSITION_PRESETS: TransitionPreset[] = [
     transition: { type: 'rotateIn', duration: 900, easing: 'easeInOut' }
   },
   {
+    id: 'rotate-out',
+    name: 'Вращение наружу',
+    icon: 'sync',
+    transition: { type: 'rotateOut', duration: 900, easing: 'easeInOut' }
+  },
+  {
     id: 'dissolve',
     name: 'Растворение',
     icon: 'tint',
@@ -142,5 +148,17 @@ export const TRANSITION_PRESETS: TransitionPreset[] = [
     name: 'Вытеснение справа',
     icon: 'chevron-right',
     transition: { type: 'wipeRight', duration: 500, easing: 'easeInQuart' }
+  },
+  {
+    id: 'wipe-up',
+    name: 'Вытеснение сверху',
+    icon: 'chevron-up',
+    transition: { type: 'wipeUp', duration: 500, easing: 'easeOutQuart' }
+  },
+  {
+    id: 'wipe-down',
+    name: 'Вытеснение снизу',
+    icon: 'chevron-down',
+    transition: { type: 'wipeDown', duration: 500, easing: 'easeOutQuart' }
   },
 ];

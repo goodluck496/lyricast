@@ -3,7 +3,7 @@ import { Container, Application } from 'pixi.js';
 import { SlideTransition, TransitionType, TransitionEasing } from '@lyri-cast/entities';
 
 export interface TransitionContext {
-  app: Application;
+  app: Pick<Application, 'stage' | 'screen'>;
   oldScene: Container;
   newScene: Container;
   transition: SlideTransition;
@@ -198,8 +198,11 @@ export class SlideTransitionService {
     }
 
     app.stage.removeChildren();
-    app.stage.addChild(oldScene);
-    app.stage.addChild(newScene);
+    if (direction === 'out') {
+      app.stage.addChild(newScene, oldScene);
+    } else {
+      app.stage.addChild(oldScene, newScene);
+    }
 
     // Анимация
     if (direction === 'in') {
@@ -301,8 +304,11 @@ export class SlideTransitionService {
     oldScene.alpha = 1;
 
     app.stage.removeChildren();
-    app.stage.addChild(oldScene);
-    app.stage.addChild(newScene);
+    if (direction === 'out') {
+      app.stage.addChild(newScene, oldScene);
+    } else {
+      app.stage.addChild(oldScene, newScene);
+    }
 
     // Анимация
     if (direction === 'in') {

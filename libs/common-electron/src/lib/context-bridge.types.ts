@@ -1,6 +1,36 @@
-import { AppDisplay, AppWindowTypes } from './common-electron';
+import { AppDisplay, AppWindowTypes, OutputRole } from './common-electron';
 
 import { BrowserWindowConstructorOptions } from 'electron';
+
+export interface NdiStreamConfig {
+  streamName: string;
+  channelId: string;
+  role: OutputRole;
+  castingPath?: string[];
+  fps?: number;
+  width?: number;
+  height?: number;
+  hasAlpha?: boolean;
+}
+
+export interface NdiPreviewCursor {
+  windowId: number;
+  revision: number;
+}
+
+export type NdiPreviewFrame =
+  | { kind: 'waiting' }
+  | { kind: 'unchanged' }
+  | { kind: 'frame'; cursor: NdiPreviewCursor; jpeg: string };
+
+export interface NdiPreviewInput {
+  windowId: number;
+  type: 'move' | 'down' | 'up' | 'wheel';
+  x: number;
+  y: number;
+  deltaX?: number;
+  deltaY?: number;
+}
 
 export type OpenWindowArgs = BrowserWindowConstructorOptions & {
   type: AppWindowTypes;
@@ -66,9 +96,11 @@ export type Context = {
 
   getFileServerPort?: () => Promise<number | null>;
   getNdiStatus?: () => Promise<{ available: boolean; activeStreams: string[]; version?: string; error?: string }>;
-  startNdiBroadcast?: (config: any) => Promise<boolean>;
+  startNdiBroadcast?: (config: NdiStreamConfig) => Promise<boolean>;
   stopNdiBroadcast?: (channelId: string) => Promise<void>;
   getNdiClients?: (channelId: string) => Promise<number>;
+  getNdiPreviewFrame?: (channelId: string, cursor?: NdiPreviewCursor) => Promise<NdiPreviewFrame>;
+  sendNdiPreviewInput?: (channelId: string, input: NdiPreviewInput) => void;
 
   // Legacy quiz entrypoints (Electron IPC).
   // После миграции квизов на HTTP API через svc://quiz эти методы могут отсутствовать.

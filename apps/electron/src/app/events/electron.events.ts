@@ -1,4 +1,4 @@
-import { NdiBroadcasterService, NdiStreamConfig } from '../ndi/ndi.service';
+import { NdiBroadcasterService } from '../ndi/ndi.service';
 /**
  * This module is responsible on handling all the inter process communications
  * between the frontend to the electron backend.
@@ -15,8 +15,12 @@ import {
   ElectronCommonEvents,
 } from './events.types';
 import {
+  APP_COMMON_ACTIONS,
   AppWindowTypes,
   CloseWindowArgs,
+  NdiStreamConfig,
+  NdiPreviewCursor,
+  NdiPreviewInput,
   OpenWindowArgs,
 } from '@lyri-cast/common-electron';
 import App, { DEFAULT_WEB_PREF } from '../app';
@@ -144,9 +148,11 @@ ipcMain.handle('GET_WINDOW_CHANNEL', (event) => {
 
 ipcMain.handle(ElectronCommonEvents.SEND, (event, rawPayload) => {
   let targetChannelId: string | string[] | undefined;
+  let isOpenPage = false;
 
   try {
     const parsed = typeof rawPayload === 'string' ? JSON.parse(rawPayload) : rawPayload;
+    isOpenPage = parsed?.event === APP_COMMON_ACTIONS.openPage;
     if (parsed && parsed.targetChannelId) {
       targetChannelId = parsed.targetChannelId;
     }
@@ -170,6 +176,8 @@ ipcMain.handle(ElectronCommonEvents.SEND, (event, rawPayload) => {
       if (!targets.includes(channelId)) {
         return;
       }
+    } else if (isOpenPage && NdiBroadcasterService.getInstance().hasDedicatedRoute(channelId)) {
+      return;
     }
 
     castingWin.webContents.send(ElectronCommonEvents.RECEIVE, rawPayload);
@@ -315,6 +323,27 @@ ipcMain.handle('GET_FILE_SERVER_PORT', () => {
 
 ipcMain.handle('GET_NDI_STATUS', () => {
   return NdiBroadcasterService.getInstance().getStatus();
+});
+
+ipcMain.handle('GET_NDI_PREVIEW_FRAME', (event, channelId: string, cursor?: NdiPreviewCursor) => {
+  const main = App.openedWindows[AppWindowTypes.MAIN];
+  if (!main || event.sender !== main.webContents || event.senderFrame !== event.sender.mainFrame) {
+    return { kind: 'waiting' };
+  }
+  return NdiBroadcasterService.getInstance().getPreviewFrame(channelId, cursor);
+});
+
+ipcMain.on('SEND_NDI_PREVIEW_INPUT', (event, channelId: string, input: NdiPreviewInput) => {
+  const main = App.openedWindows[AppWindowTypes.MAIN];
+  if (main && event.sender === main.webContents && event.senderFrame === event.sender.mainFrame) {
+    NdiBroadcasterService.getInstance().sendPreviewInput(channelId, input);
+  }
+});
+
+ipcMain.handle('NDI_AUDIO_FRAME', (event, pcm: unknown, sampleRate: unknown) => {
+  if (event.senderFrame === event.sender.mainFrame) {
+    return NdiBroadcasterService.getInstance().sendAudio(event.sender, pcm, sampleRate);
+  }
 });
 
 ipcMain.handle('START_NDI_BROADCAST', (_event, config: NdiStreamConfig) => {

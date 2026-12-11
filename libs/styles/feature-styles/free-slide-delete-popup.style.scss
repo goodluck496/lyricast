@@ -1,0 +1,18 @@
+// PrimeNG moves this popup to body and writes inline top/left coordinates.
+.p-confirmpopup.free-slide-delete-popup {
+  --slide-delete-popup-width: min(17rem, calc(100vw - 1rem));
+
+  position: fixed;
+  box-sizing: border-box;
+  width: var(--slide-delete-popup-width);
+  top: auto !important;
+  bottom: calc(100% - var(--slide-delete-anchor-y) + 0.5rem);
+  left: clamp(0.5rem, calc(var(--slide-delete-anchor-x) - var(--slide-delete-popup-width) / 2),
+    calc(100vw - var(--slide-delete-popup-width) - 0.5rem)) !important;
+  overflow-wrap: anywhere;
+
+  &::before,
+  &::after {
+    display: none;
+  }
+}

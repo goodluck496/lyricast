@@ -1,8 +1,7 @@
 <div class="casting-preview">
-  @if (previewUrl$ | async; as url) {
+  @if (ndiPreviewUrl() ?? (previewUrl$ | async); as url) {
     <img [src]="url" alt="preview" />
-  }
-  @if (!(previewUrl$ | async)) {
+  } @else {
     <div class="placeholder">Нет превью</div>
   }
 </div>

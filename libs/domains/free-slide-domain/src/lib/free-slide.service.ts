@@ -1,11 +1,11 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { PresentationDto } from '@lyri-cast/entities';
+import { PresentationDto, PresentationUpdateDto } from '@lyri-cast/entities';
 import { DB_PROVIDER_TOKEN } from './db/database.provider';
 import { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from './db/schema';
 import { NewPresentation, NewSlide, presentations, slides } from './db/schema';
 import { v4 as uuidv4 } from 'uuid';
-import { asc, eq, ilike, InferInsertModel } from 'drizzle-orm';
+import { and, asc, eq, ilike, InferInsertModel } from 'drizzle-orm';
 
 // This will be the return type for presentation with their slides
 export type PresentationWithSlides = schema.Presentation & {
@@ -98,7 +98,7 @@ export class FreeSlideService {
 
   async update(
     id: string,
-    data: Partial<PresentationDto>
+    data: PresentationUpdateDto
   ): Promise<PresentationWithSlides> {
     // Ensure presentation exists to avoid FK failures on slides upsert
     const exists = await this.db.query.presentations.findFirst({
@@ -118,10 +118,17 @@ export class FreeSlideService {
             .run();
         }
 
+        // Удаление и изменение порядка должны применяться одной транзакцией.
+        if (data.deletedSlideId) {
+          tx.delete(slides)
+            .where(and(eq(slides.presentationId, id), eq(slides.id, data.deletedSlideId)))
+            .run();
+        }
+
         // 2) Слайды
         const slidesToUpsert = data.slides ?? [];
         for (const s of slidesToUpsert) {
-          if (!s?.id) continue;
+          if (!s?.id || s.id === data.deletedSlideId) continue;
 
           // Разделяем id и апдейтабельные поля
           const { id: slideId, ...rest } = s as {

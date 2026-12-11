@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { BehaviorSubject, first, Subject } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, Subject } from 'rxjs';
 import { Presentation, Slide } from '@lyri-cast/entities';
 import { v4 as uuid } from 'uuid';
 import { FreeSlideApiService } from '@lyri-cast/free-slide';
@@ -7,6 +7,7 @@ import { FreeSlideApiService } from '@lyri-cast/free-slide';
 @Injectable({ providedIn: 'root' })
 export class FreeSlideService {
   private readonly api = inject(FreeSlideApiService);
+  private pendingWrite = Promise.resolve();
 
   currentPresentation$ = new BehaviorSubject<Presentation>({
     id: '',
@@ -134,9 +135,24 @@ export class FreeSlideService {
     return Array.from(this.slidesMap.values()).find((el) => el.index === index);
   }
 
-  removeSlide(slideId: string) {
-    this.slidesMap.delete(slideId);
-    this._updateSlides();
+  async removeSlide(slideId: string): Promise<void> {
+    const slide = this.slidesMap.get(slideId);
+    if (!slide || this.slidesMap.size < 2) return;
+
+    const presentationId = this.currentPresentation$.value.id;
+    try {
+      await this._reindexAndCommit(
+        this._orderedSlides().filter((item) => item.id !== slideId),
+        slideId
+      );
+    } catch (error) {
+      if (this.currentPresentation$.value.id === presentationId) {
+        const ordered = this._orderedSlides();
+        ordered.splice(slide.index, 0, slide);
+        void this._reindexAndCommit(ordered);
+      }
+      throw error;
+    }
   }
 
   addFirstSlide() {
@@ -157,7 +173,9 @@ export class FreeSlideService {
     this.slides$.next(Array.from(this.slidesMap.values()));
   }
 
-  private _updateSlides(options: { suppressUiUpdate?: boolean } = {}) {
+  private async _updateSlides(
+    options: { suppressUiUpdate?: boolean; deletedSlideId?: string } = {}
+  ): Promise<void> {
     const slides = Array.from(this.slidesMap.values());
     if (!options.suppressUiUpdate) {
       this.slides$.next(slides);
@@ -168,22 +186,30 @@ export class FreeSlideService {
       return;
     }
 
-    // Обновляем только список слайдов, чтобы не перетирались изменения заголовка презентации,
-    // сделанные из главной страницы (редактор слайдов кэширует старое название).
-    this.api
-      .update(presentationId, { slides })
-      .pipe(first())
-      .subscribe();
+    // Отправляем снимки в порядке правок, чтобы старое сохранение не вернуло удалённый слайд.
+    const write = this.pendingWrite.then(async () => {
+      const updated = await firstValueFrom(this.api.update(presentationId, {
+        slides,
+        ...(options.deletedSlideId ? { deletedSlideId: options.deletedSlideId } : {}),
+      }));
+      if (options.deletedSlideId && updated.slides.some(({ id }) => id === options.deletedSlideId)) {
+        throw new Error('Slide was not deleted by the worker');
+      }
+    });
+    this.pendingWrite = write.catch((error) => {
+      console.error('[FreeSlide] Failed to update presentation', error);
+    });
+    return options.deletedSlideId ? write : this.pendingWrite;
   }
 
   private _orderedSlides(): Slide[] {
     return Array.from(this.slidesMap.values()).sort((a, b) => a.index - b.index);
   }
 
-  private _reindexAndCommit(ordered: Slide[]) {
+  private _reindexAndCommit(ordered: Slide[], deletedSlideId?: string): Promise<void> {
     const updated = ordered.map((s, i) => ({ ...s, index: i }));
     this.slidesMap = new Map(updated.map((s) => [s.id, s]));
-    this._updateSlides();
+    return this._updateSlides({ deletedSlideId });
   }
 
   private _nextCopyName(baseName: string): string {

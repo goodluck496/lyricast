@@ -45,6 +45,7 @@ import {
   TextFitService,
 } from '@lyri-cast/form';
 import { SlideTransitionService } from '../../services/slide-transition.service';
+import { YOUTUBE_CONTROL_EVENT, YoutubeCastingService } from '../../services/youtube-casting.service';
 
 @Component({
   selector: 'lyri-free-slide-casting',
@@ -58,6 +59,7 @@ import { SlideTransitionService } from '../../services/slide-transition.service'
     TextFitService,
     EditorUtilsService,
     SlideTransitionService,
+    YoutubeCastingService,
     { provide: EDITOR_CONFIG, useValue: DEFAULT_CONFIG },
   ],
 })
@@ -73,6 +75,7 @@ export class FreeSlideCastingComponent
   private readonly nodeFactory = inject(NodeFactoryService);
   private readonly textFit = inject(TextFitService);
   private readonly transitionService = inject(SlideTransitionService);
+  private readonly youtube = inject(YoutubeCastingService);
 
   @ViewChild('pixiHost', { static: true })
   pixiHostRef!: ElementRef<HTMLDivElement>;
@@ -98,11 +101,17 @@ export class FreeSlideCastingComponent
   }
 
   ngOnInit() {
+    this.bridge.queueEvents.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((message) => {
+      if (message?.event === YOUTUBE_CONTROL_EVENT && !this.hideContent()) {
+        this.youtube.receive(message.payload, this.currentSlideId);
+      }
+    });
     this.store
       .select(selectFreeSlideCastingStarted)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((isCasting) => {
         this.hideContent.set(!isCasting);
+        if (!isCasting) this.youtube.pauseAll();
       });
 
     // Unified stream to determine which slide to render
@@ -159,6 +168,7 @@ export class FreeSlideCastingComponent
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((paused) => {
         this.hideContent.set(paused);
+        if (paused) this.youtube.pauseAll();
       });
 
     this.actions$
@@ -183,6 +193,7 @@ export class FreeSlideCastingComponent
   }
 
   ngOnDestroy(): void {
+    this.youtube.clear();
     if (this.previousScene) {
       this.previousScene.destroy({ children: true });
     }
@@ -410,12 +421,13 @@ export class FreeSlideCastingComponent
       scene.y = (canvasHeight - scaledSceneHeight) / 2;
 
       // Обрабатываем iframe элементы
+      this.youtube.clear();
       this.domOverlayRef.nativeElement.innerHTML = '';
       if (isStale()) return null;
 
       for (const iframeData of iframeNodes) {
         const iframe = this.renderer.createElement('iframe');
-        this.renderer.setAttribute(iframe, 'src', iframeData.url);
+        this.youtube.attach(iframeData, iframe);
         this.renderer.setStyle(iframe, 'position', 'absolute');
         const absoluteLeft = scene.x + iframeData.x * scaleFactor;
         const absoluteTop = scene.y + iframeData.y * scaleFactor;
@@ -477,6 +489,7 @@ export class FreeSlideCastingComponent
     this.scene.removeChildren();
 
     // Clear the scene and DOM overlay before rendering new content
+    this.youtube.clear();
     this.domOverlayRef.nativeElement.innerHTML = '';
     if (isStale()) return; // если уже начался новый рендер, выходим
 
@@ -555,11 +568,12 @@ export class FreeSlideCastingComponent
       this.scene.x = (canvasWidth - scaledSceneWidth) / 2;
       this.scene.y = (canvasHeight - scaledSceneHeight) / 2;
 
+      this.youtube.clear();
       this.domOverlayRef.nativeElement.innerHTML = '';
       if (isStale()) return;
       for (const iframeData of iframeNodes) {
         const iframe = this.renderer.createElement('iframe');
-        this.renderer.setAttribute(iframe, 'src', iframeData.url);
+        this.youtube.attach(iframeData, iframe);
         this.renderer.setStyle(iframe, 'position', 'absolute');
         const absoluteLeft = this.scene.x + iframeData.x * scaleFactor;
         const absoluteTop = this.scene.y + iframeData.y * scaleFactor;

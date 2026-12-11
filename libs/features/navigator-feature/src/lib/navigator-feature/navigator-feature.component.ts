@@ -34,6 +34,7 @@ export class NavigatorFeatureComponent implements OnInit {
 
   feature = input.required();
   hasSecondaryTranslation = input(false);
+  historyOnly = input(false);
   activeTab = signal<string | number>('history');
 
   ngOnInit() {

@@ -189,10 +189,6 @@ export class EditorSerializerService {
         } else if (nodeData.url) {
           urlsToPreload.push(nodeData.url);
         }
-      } else if (nodeData.type === 'iframe') {
-        if (nodeData.url) {
-          urlsToPreload.push(nodeData.url);
-        }
       } else if (nodeData.type === 'text' && nodeData.bgAssetId) {
         const objectURL = await this.assetStorage.getAssetObjectURL(
           nodeData.bgAssetId

@@ -16,6 +16,7 @@ export class MainComponentService {
     this._templates.asObservable();
 
   $disableSidebar = signal(false)
+  readonly hideMainHeader = signal(false);
 
   setTemplates(type: PAGE_CONTAINER_TEMPLATES, template: PrimeTemplate): void {
     const templates = new Map(this._templates.value);

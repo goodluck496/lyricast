@@ -13,9 +13,8 @@
   }
 
   &__actions {
-    flex: 0 0 8.5rem;
-    min-height: 8.5rem;
-    max-height: 8.5rem;
+    flex: 0 0 auto;
+    margin-bottom: 0.75rem;
   }
 
   &__navigator {
@@ -43,6 +42,17 @@
     min-height: 0;
     width: 100%;
     height: 100%;
+  }
+
+  &__broadcast-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+
+    p-splitButton {
+      flex: 1;
+      min-width: 0;
+    }
   }
 
   &__switches {
@@ -78,4 +88,14 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+}
+.free-slide-sidebar__media {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.free-slide-sidebar__media-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
 }

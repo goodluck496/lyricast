@@ -196,12 +196,15 @@ export class SettingsService {
           targetChannelId: channel.id,
         });
       } else if (channel.targetType === 'ndi') {
-        await this.startNdiChannel(channel);
+        const started = await this.startNdiChannel(channel, options.featurePath);
+        if (started && channel.id === 'main') {
+          options.onMainWindowProcId?.(-1);
+        }
       }
     }
   }
 
-  async startNdiChannel(channel: OutputChannelConfig): Promise<boolean> {
+  async startNdiChannel(channel: OutputChannelConfig, castingPath?: string[]): Promise<boolean> {
     if (!this.winSrv.electronContext.startNdiBroadcast) return false;
 
     const streamName =
@@ -209,15 +212,21 @@ export class SettingsService {
     const fps = channel.ndiFps || 30;
     const is720 = channel.ndiResolution === '720p';
 
-    return await this.winSrv.electronContext.startNdiBroadcast({
-      channelId: channel.id,
-      streamName,
-      role: channel.role,
-      fps,
-      width: is720 ? 1280 : 1920,
-      height: is720 ? 720 : 1080,
-      hasAlpha: channel.role === 'lower_third',
-    });
+    try {
+      return await this.winSrv.electronContext.startNdiBroadcast({
+        channelId: channel.id,
+        streamName,
+        role: channel.role,
+        castingPath,
+        fps,
+        width: is720 ? 1280 : 1920,
+        height: is720 ? 720 : 1080,
+        hasAlpha: channel.role === 'lower_third',
+      });
+    } catch (error) {
+      console.error(`[NDI] Не удалось открыть канал "${streamName}".`, error);
+      return false;
+    }
   }
 
   async stopNdiChannel(channelOrId: string | OutputChannelConfig): Promise<void> {

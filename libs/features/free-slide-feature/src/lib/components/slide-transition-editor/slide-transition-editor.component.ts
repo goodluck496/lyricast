@@ -38,6 +38,7 @@ import { Ripple } from 'primeng/ripple';
 import { SvgIconComponent } from '@lyri-cast/svg-icons';
 import { ScrollPanelModule } from 'primeng/scrollpanel';
 import { CheckboxModule } from 'primeng/checkbox';
+import { SlideTransitionPreviewComponent } from './slide-transition-preview.component';
 
 @Component({
   selector: 'lyri-slide-transition-editor',
@@ -53,6 +54,7 @@ import { CheckboxModule } from 'primeng/checkbox';
     SvgIconComponent,
     ScrollPanelModule,
     CheckboxModule,
+    SlideTransitionPreviewComponent,
   ],
   templateUrl: './slide-transition-editor.component.html',
   styleUrls: ['./slide-transition-editor.component.scss'],
@@ -63,26 +65,6 @@ export class SlideTransitionEditorComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly transitionPresets = TRANSITION_PRESETS;
-  readonly transitionTypes: { label: string; value: TransitionType }[] = [
-    { label: 'Без перехода', value: 'none' },
-    { label: 'Затухание', value: 'fade' },
-    { label: 'Сдвиг влево', value: 'slideLeft' },
-    { label: 'Сдвиг вправо', value: 'slideRight' },
-    { label: 'Сдвиг вверх', value: 'slideUp' },
-    { label: 'Сдвиг вниз', value: 'slideDown' },
-    { label: 'Приближение', value: 'zoomIn' },
-    { label: 'Отдаление', value: 'zoomOut' },
-    { label: 'Переворот по горизонтали', value: 'flipHorizontal' },
-    { label: 'Переворот по вертикали', value: 'flipVertical' },
-    { label: 'Вращение внутрь', value: 'rotateIn' },
-    { label: 'Вращение наружу', value: 'rotateOut' },
-    { label: 'Растворение', value: 'dissolve' },
-    { label: 'Вытеснение слева', value: 'wipeLeft' },
-    { label: 'Вытеснение справа', value: 'wipeRight' },
-    { label: 'Вытеснение сверху', value: 'wipeUp' },
-    { label: 'Вытеснение снизу', value: 'wipeDown' },
-  ];
-
   readonly easingOptions: { label: string; value: TransitionEasing }[] = [
     { label: 'Линейный', value: 'linear' },
     { label: 'Ускорение', value: 'easeIn' },
@@ -237,7 +219,14 @@ export class SlideTransitionEditorComponent {
     }
   }
 
+  protected previewTransition(preset: TransitionPreset): SlideTransition {
+    const configured = this.transitionForm.getRawValue();
+    return configured.type === preset.transition.type ? configured : preset.transition;
+  }
+
   applyPreset(preset: TransitionPreset) {
+    if (this.transitionForm.controls.type.value === preset.transition.type) return;
+
     this.transitionForm.patchValue({
       type: preset.transition.type,
       duration: preset.transition.duration,

@@ -10,25 +10,28 @@
           <lyri-free-slide-casting-preview class="control-sidebar__preview"></lyri-free-slide-casting-preview>
 
           <div class="control-sidebar__actions">
-            @if ((castingIsPaused$ | async)) {
-              <p-splitButton
-                label="Транслировать"
-                icon="pi pi-play"
-                (onClick)="onStartCasting()"
-                [model]="(closeMenuItems$ | async) || []"
-                severity="success"
-                styleClass="w-full"
-              ></p-splitButton>
-            } @else {
-              <p-splitButton
-                label="Остановить"
-                icon="pi pi-stop"
-                (onClick)="onPauseCasting()"
-                [model]="(closeMenuItems$ | async) || []"
-                severity="danger"
-                styleClass="w-full"
-              ></p-splitButton>
-            }
+            <div class="free-slide-sidebar__broadcast-actions">
+              @if ((castingIsPaused$ | async)) {
+                <p-splitButton
+                  label="Транслировать"
+                  icon="pi pi-play"
+                  (onClick)="onStartCasting()"
+                  [model]="(closeMenuItems$ | async) || []"
+                  severity="success"
+                  styleClass="w-full"
+                ></p-splitButton>
+              } @else {
+                <p-splitButton
+                  label="Остановить"
+                  icon="pi pi-stop"
+                  (onClick)="onPauseCasting()"
+                  [model]="(closeMenuItems$ | async) || []"
+                  severity="danger"
+                  styleClass="w-full"
+                ></p-splitButton>
+              }
+              <lyri-free-slide-ndi-preview />
+            </div>
 
             <div class="free-slide-sidebar__switches">
               <div class="free-slide-sidebar__switch-row">
@@ -58,7 +61,25 @@
             </div>
           </div>
 
-          <lyri-navigator-feature class="control-sidebar__navigator" feature="free-slide" />
+          <lyri-navigator-feature class="control-sidebar__navigator" feature="free-slide" [historyOnly]="true" />
+
+          @if (youtubeControls$ | async; as media) {
+            @for (video of media.videos; track video.id; let index = $index) {
+              <div class="free-slide-sidebar__media" role="group" [attr.aria-label]="'YouTube ' + (index + 1)">
+                <span>YouTube{{ media.videos.length > 1 ? ' ' + (index + 1) : '' }}</span>
+                <div class="free-slide-sidebar__media-controls">
+                  <p-button icon="pi pi-play" ariaLabel="Воспроизвести YouTube"
+                    (onClick)="controlYoutube(media.slideId, video.id, 'play')" />
+                  <p-button icon="pi pi-pause" ariaLabel="Пауза YouTube"
+                    (onClick)="controlYoutube(media.slideId, video.id, 'pause')" />
+                  <p-button label="−10 с" ariaLabel="YouTube на 10 секунд назад"
+                    (onClick)="controlYoutube(media.slideId, video.id, 'back')" />
+                  <p-button label="+10 с" ariaLabel="YouTube на 10 секунд вперёд"
+                    (onClick)="controlYoutube(media.slideId, video.id, 'forward')" />
+                </div>
+              </div>
+            }
+          }
 
           <div class="control-sidebar__divider"></div>
         </div>

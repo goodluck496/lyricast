@@ -32,7 +32,10 @@ export class PreviewSlideComponent implements OnChanges {
   private renderVersion = 0;
 
   ngOnChanges(changes: SimpleChanges) {
-    if (changes['slide']) {
+    const change = changes['slide'];
+    if (change && (change.firstChange
+      || change.previousValue.content !== this.slide().content
+      || change.previousValue.previewAssetId !== this.slide().previewAssetId)) {
       const renderVersion = ++this.renderVersion;
       const contentPreviewUrl = TextSlidePreviewHelper.dataUrlFromContent(
         this.slide().content,

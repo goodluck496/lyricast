@@ -80,6 +80,7 @@ export class FreeSlideCastingEffects implements BaseEffectsWithBridgeInterface {
     store: this.store,
     bridge: this.bridge,
     window: this.window,
+    settingsSrv: this.settingsSrv,
     actions$: this.actions$,
   });
 

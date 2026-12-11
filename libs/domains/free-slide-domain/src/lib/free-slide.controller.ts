@@ -12,7 +12,7 @@ import {
   Res,
   BadRequestException,
 } from '@nestjs/common';
-import { PresentationDto, SerializedState } from '@lyri-cast/entities';
+import { PresentationDto, PresentationUpdateDto, SerializedState } from '@lyri-cast/entities';
 import { FreeSlideService, PresentationWithSlides } from './free-slide.service';
 import { PptxService } from './pptx/pptx.service';
 import type { Response } from 'express';
@@ -55,7 +55,7 @@ export class FreeSlideController {
   @Put(':id')
   async update(
     @Param('id') id: string,
-    @Body() data: Partial<PresentationDto>
+    @Body() data: PresentationUpdateDto
   ): Promise<PresentationWithSlides> {
     return this.freeSlideService.update(id, data);
   }

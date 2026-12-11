@@ -153,12 +153,10 @@ function createOpenCastingEffect<State>({
 
         const activeChannels = settingsSrv?.getActiveChannels() || [];
         const allChannels = settingsSrv?.getChannels() || [];
-        // Auto-start any enabled NDI channels
-        for (const ch of activeChannels) {
-          if (ch.enabled && ch.targetType === 'ndi') {
-            settingsSrv?.startNdiChannel(ch);
-          }
-        }
+        const ndiChannels = activeChannels.filter((channel) => channel.targetType === 'ndi');
+        const ndiStarts = ndiChannels.map((channel) =>
+          settingsSrv?.startNdiChannel(channel, castingPath.path)
+        );
 
         const mainChannel = allChannels.find((c) => c.id === 'main');
         const shouldOpenMainPhysicalWindow = mainChannel
@@ -166,13 +164,14 @@ function createOpenCastingEffect<State>({
           : true;
 
         if (!shouldOpenMainPhysicalWindow) {
-          store.dispatch(
-            AppActions.setProcId({
+          return from(Promise.all(ndiStarts)).pipe(
+            filter((started) => started.some((ok, index) => ok && ndiChannels[index]?.role === 'main')),
+            tap(() => store.dispatch(AppActions.setProcId({
               procId: -1,
               pageType: AppWindowTypes.CASTING,
-            })
+            }))),
+            map(() => openPageAction(castingPath) as Action)
           );
-          return of(openPageAction(castingPath) as Action);
         }
 
         return getDisplayForCasting().pipe(

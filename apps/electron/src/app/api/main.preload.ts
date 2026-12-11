@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import { startNdiAudioCapture } from '../ndi/ndi-audio.preload';
 import {
   ElectronActionEvents,
   ElectronAppEvents,
@@ -9,8 +10,13 @@ import {
   CloseWindowArgs,
   Context,
   EventData,
+  NdiStreamConfig,
+  NdiPreviewCursor,
+  NdiPreviewInput,
   OpenWindowArgs,
 } from '@lyri-cast/common-electron';
+
+contextBridge.exposeInMainWorld('startLyricastNdiAudioCapture', startNdiAudioCapture);
 
 contextBridge.exposeInMainWorld('electron', {
   getWindowType: () => ipcRenderer.invoke(ElectronActionEvents.GET_WINDOW_TYPE),
@@ -56,10 +62,14 @@ contextBridge.exposeInMainWorld('electron', {
     ipcRenderer.invoke(ElectronActionEvents.LOGIN_GOOGLE),
   getFileServerPort: () => ipcRenderer.invoke('GET_FILE_SERVER_PORT'),
   getNdiStatus: () => ipcRenderer.invoke('GET_NDI_STATUS'),
-  startNdiBroadcast: (config: any) =>
+  startNdiBroadcast: (config: NdiStreamConfig) =>
     ipcRenderer.invoke('START_NDI_BROADCAST', config),
   stopNdiBroadcast: (channelId: string) =>
     ipcRenderer.invoke('STOP_NDI_BROADCAST', channelId),
   getNdiClients: (channelId: string) =>
     ipcRenderer.invoke('GET_NDI_CLIENTS', channelId),
+  getNdiPreviewFrame: (channelId: string, cursor?: NdiPreviewCursor) =>
+    ipcRenderer.invoke('GET_NDI_PREVIEW_FRAME', channelId, cursor),
+  sendNdiPreviewInput: (channelId: string, input: NdiPreviewInput) =>
+    ipcRenderer.send('SEND_NDI_PREVIEW_INPUT', channelId, input),
 } satisfies Context);

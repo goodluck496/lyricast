@@ -115,7 +115,16 @@ export default class App {
     options: BrowserWindowConstructorOptions,
     channelId?: string
   ): BrowserWindow {
-    const win = new BrowserWindow(options);
+    const win = new BrowserWindow(type === AppWindowTypes.CASTING ? {
+      ...options,
+      webPreferences: {
+        ...options.webPreferences,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false,
+        autoplayPolicy: 'no-user-gesture-required',
+      },
+    } : options);
     const processId = win.webContents.getProcessId();
 
     if (type === AppWindowTypes.CASTING) {
@@ -478,11 +487,15 @@ export default class App {
         return;
       }
 
+      const isCastingWindow = [...App.castingWindows.values()].some(
+        (window) => !window.isDestroyed() && window.webContents.id === details.webContentsId
+      );
+      const playerScript = isCastingWindow ? ' https://www.youtube.com' : '';
       callback({
         responseHeaders: {
           ...details.responseHeaders,
           'Content-Security-Policy': [
-            "script-src 'self' 'unsafe-eval' 'unsafe-inline'; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com;",
+            `script-src 'self' 'unsafe-eval' 'unsafe-inline'${playerScript}; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com;`,
           ],
         },
       });

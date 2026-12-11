@@ -23,6 +23,10 @@ export type PresentationDto = {
   slides: SlideDto[];
 };
 
+export type PresentationUpdateDto = Partial<PresentationDto> & {
+  deletedSlideId?: string;
+};
+
 /*
 import { FreeSlide } from './free-slide.types';
 

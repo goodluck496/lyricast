@@ -36,11 +36,14 @@ import {
 import { APP_COMMON_ACTIONS, AppWindowTypes } from '@lyri-cast/common-electron';
 
 import { FreeSlideCastingPreviewComponent } from '../casting-preview/free-slide-casting-preview.component';
+import { FreeSlideNdiPreviewComponent } from '../casting-preview/free-slide-ndi-preview.component';
 import {
   FreeSlideActions,
   FreeSlideActionsEnum,
   FreeSlideState,
   selectFreeSlideCastingPaused,
+  selectFreeSlideCastingProcess,
+  selectFreeSlideNavigateState,
   selectFreeSlideSelected,
   selectGlobalTransition,
   selectSlideTransitions,
@@ -57,6 +60,8 @@ import { SlideTransitionEditorComponent } from '../slide-transition-editor/slide
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SplitButtonModule } from 'primeng/splitbutton';
 import { MenuItem } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { YOUTUBE_CONTROL_EVENT, YoutubeCommand, youtubeNodes } from '../../services/youtube-casting.service';
 
 @Component({
   selector: 'lyri-free-slide-sidebar',
@@ -65,11 +70,13 @@ import { MenuItem } from 'primeng/api';
     CommonModule,
     NavigatorFeatureComponent,
     FreeSlideCastingPreviewComponent,
+    FreeSlideNdiPreviewComponent,
     ToggleSwitchModule,
     FormsModule,
     TabsModule,
     SlideTransitionEditorComponent,
     SplitButtonModule,
+    ButtonModule,
   ],
   templateUrl: './free-slide-sidebar.component.html',
   styleUrl: './free-slide-sidebar.component.scss',
@@ -94,9 +101,26 @@ export class FreeSlideSidebarComponent {
     })
   );
   castingIsPaused$ = this.store.select(selectFreeSlideCastingPaused);
+  youtubeControls$ = combineLatest([
+    this.store.select(selectFreeSlideCastingProcess),
+    this.store.select(selectFreeSlideNavigateState),
+    this.castingIsPaused$,
+  ]).pipe(map(([process, navigate, paused]) => {
+    if (!process || paused) return null;
+    const slide = navigate?.slide
+      ? process.slides.find(({ id }) => id === navigate.slide.id) ?? navigate.slide
+      : process.slides[process.fromIndex];
+    if (!slide) return null;
+    const videos = youtubeNodes(slide);
+    return videos.length ? { slideId: slide.id, videos } : null;
+  }));
   castingIsFrozen$ = this.store.select(selectFreeSlideCastingFrozen);
   liveSyncEnabled$ = this.slideService.liveSyncEnabled$.asObservable();
   isOpeningWindow = new BehaviorSubject<boolean>(false);
+
+  controlYoutube(slideId: string, nodeId: string, command: YoutubeCommand): void {
+    this.bridge.send(YOUTUBE_CONTROL_EVENT, { slideId, nodeId, command });
+  }
 
   closeMenuItems$: Observable<MenuItem[]> = combineLatest([
     this.openedCastingWindow$,
@@ -165,12 +189,9 @@ export class FreeSlideSidebarComponent {
     this.store.dispatch(FreeSlideActions[FreeSlideActionsEnum.stopCasting]());
   }
 
-  onCloseCasting() {
-    this.store.dispatch(
-      AppActions.closeWindow({
-        windowType: AppWindowTypes.CASTING,
-      })
-    );
+  async onCloseCasting() {
+    await this.windowSrv.electronContext.closeWindow({ type: AppWindowTypes.CASTING });
+    this.store.dispatch(AppActions.clearWindowId());
   }
 
   onPauseCasting() {

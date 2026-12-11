@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { from, Observable, switchMap } from 'rxjs';
-import { Presentation, PresentationDto } from '@lyri-cast/entities';
+import { Presentation, PresentationDto, PresentationUpdateDto } from '@lyri-cast/entities';
 
 type PptxImportPayload = {
   fileName: string;
@@ -26,7 +26,7 @@ export class FreeSlideApiService {
     return this.http.post<Presentation>(`${this.baseUrl}/create`, data);
   }
 
-  update(id: string, data: Partial<PresentationDto>): Observable<Presentation> {
+  update(id: string, data: PresentationUpdateDto): Observable<Presentation> {
     return this.http.put<Presentation>(`${this.baseUrl}/${id}`, data);
   }
 

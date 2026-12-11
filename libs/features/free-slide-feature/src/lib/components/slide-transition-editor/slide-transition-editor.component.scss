@@ -15,13 +15,6 @@
     padding-bottom: 0.75rem;
   }
 
-  &__title {
-    margin: 0 0 0.5rem 0;
-    font-size: 1.125rem;
-    font-weight: 600;
-    color: var(--text-color);
-  }
-
   &__global-toggle {
     display: flex;
     align-items: center;
@@ -87,31 +80,64 @@
   justify-content: center;
   gap: 0.35rem;
   padding: 0.75rem 0.5rem;
-  // Базовые стили, не зависящие от CSS-переменных темы
-  border: 2px solid rgba(0, 0, 0, 0.2);
+  border: 2px solid var(--p-content-border-color);
   border-radius: 8px;
-  background: #ffffff;
-  color: #111111;
+  background: var(--p-content-background);
+  color: var(--p-text-color);
   cursor: pointer;
   transition: all 0.2s ease;
   min-height: 90px;
   position: relative;
+  isolation: isolate;
+  overflow: hidden;
 
   &:hover {
-    border-color: var(--primary-color);
+    border-color: var(--p-primary-color);
+    background: var(--p-content-hover-background);
+    color: var(--p-text-color);
     transform: translateY(-2px);
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
   }
 
   &.active {
-    background: var(--primary-color);
-    border-color: var(--primary-color);
+    background: var(--p-highlight-background);
+    border-color: var(--p-primary-color);
+    color: var(--p-highlight-color);
+
+    .preset-duration {
+      color: inherit;
+    }
+  }
+
+  .transition-preview-background {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+
+    &:empty {
+      display: none;
+    }
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgb(0 0 0 / 55%);
+    }
+  }
+
+  &:has(.transition-preview-background:not(:empty)) {
     color: white;
 
-    .preset-name,
     .preset-duration {
-      color: white;
+      color: inherit;
     }
+  }
+
+  lyri-icon,
+  .preset-name,
+  .preset-duration {
+    position: relative;
   }
 
   lyri-icon {
@@ -131,54 +157,8 @@
 
   .preset-duration {
     font-size: 0.7rem;
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--p-text-muted-color);
     font-weight: 400;
-  }
-}
-
-// Базовая видимость карточек эффектов в светлой теме
-html:not(.my-app-dark) {
-  .transition-preset {
-    border-color: rgba(0, 0, 0, 0.20);
-    background: #ffffff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
-
-    .preset-name {
-      color: #111111;
-    }
-
-    .preset-duration {
-      color: rgba(0, 0, 0, 0.6);
-    }
-
-    &:hover {
-      background: #f5f5f5;
-      border-color: var(--primary-color);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
-    }
-  }
-}
-
-// Базовая видимость карточек эффектов в тёмной теме
-html.my-app-dark {
-  .transition-preset {
-    border-color: rgba(255, 255, 255, 0.35);
-    background: #1e1e1e;
-    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
-
-    .preset-name {
-      color: #f5f5f5;
-    }
-
-    .preset-duration {
-      color: rgba(255, 255, 255, 0.7);
-    }
-
-    &:hover {
-      background: #282828;
-      border-color: var(--primary-color);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
-    }
   }
 }
 

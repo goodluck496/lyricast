@@ -5,10 +5,30 @@ import {
   OnDestroy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { BehaviorSubject, combineLatest, Subscription } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  BehaviorSubject,
+  combineLatest,
+  distinctUntilChanged,
+  exhaustMap,
+  map,
+  of,
+  scan,
+  startWith,
+  Subscription,
+  switchMap,
+  timer,
+} from 'rxjs';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { Store } from '@ngrx/store';
-import { selectFreeSlideNavigateState, selectFreeSlideSelected } from '@lyri-cast/free-slide-store';
+import { SettingsService, WindowService } from '@lyri-cast/common-browser';
+import type { NdiPreviewCursor, NdiPreviewFrame } from '@lyri-cast/common-electron';
+import {
+  selectFreeSlideCastingPaused,
+  selectFreeSlideCastingProcess,
+  selectFreeSlideNavigateState,
+  selectFreeSlideSelected,
+} from '@lyri-cast/free-slide-store';
 import { AssetStorageService } from '@lyri-cast/form';
 import { FreeSlideService } from '../../pages/free-slide-page/free-slide.service';
 import { TextSlidePreviewHelper } from '../../utils/text-slide-preview.helper';
@@ -26,6 +46,43 @@ export class FreeSlideCastingPreviewComponent implements OnDestroy {
   private assetStorage = inject(AssetStorageService);
   private sanitizer = inject(DomSanitizer);
   private slideService = inject(FreeSlideService);
+
+  private readonly electron = inject(WindowService).electronContext;
+  private readonly settings = inject(SettingsService);
+
+  protected readonly ndiPreviewUrl = toSignal(
+    combineLatest([
+      this.store.select(selectFreeSlideCastingProcess),
+      this.store.select(selectFreeSlideCastingPaused),
+      this.settings.getChannelsObservable(),
+    ]).pipe(
+      map(([process, paused, channels]) => {
+        if (!process || paused) return undefined;
+        const mainNdi = channels.filter(
+          (channel) => channel.enabled && channel.targetType === 'ndi' && channel.role === 'main'
+        );
+        return (mainNdi.find(({ id }) => id === 'main') ?? mainNdi[0])?.id;
+      }),
+      distinctUntilChanged(),
+      switchMap((channelId) => {
+        if (!channelId || !this.electron.getNdiPreviewFrame) return of(null);
+
+        let cursor: NdiPreviewCursor | undefined;
+        return timer(0, 200).pipe(
+          exhaustMap(async () => this.electron.getNdiPreviewFrame?.(channelId, cursor)
+            .catch((): NdiPreviewFrame => ({ kind: 'waiting' }))),
+          scan((currentUrl: string | null, frame) => {
+            if (frame?.kind === 'unchanged') return currentUrl;
+            cursor = frame?.kind === 'frame' ? frame.cursor : undefined;
+            return frame?.kind === 'frame' ? 'data:image/jpeg;base64,' + frame.jpeg : null;
+          }, null),
+          startWith(null),
+          distinctUntilChanged()
+        );
+      })
+    ),
+    { initialValue: null }
+  );
 
   previewUrl$ = new BehaviorSubject<SafeUrl | null>(null);
   private sub?: Subscription;

@@ -23,11 +23,11 @@ import {
 import { PageContainerComponent } from '@lyri-cast/ui-lib';
 import {
   FreeSlidePages,
+  MainComponentService,
   PAGE_CONTAINER_TEMPLATES,
   Pages,
 } from '@lyri-cast/common-browser';
 import { FreeSlideService } from './free-slide.service';
-import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import {
   catchError,
@@ -46,7 +46,6 @@ import {
   withLatestFrom,
 } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NgScrollbar } from 'ngx-scrollbar';
 import { PreviewSlideComponent } from '../../components/preview-slide/preview-slide.component';
 import { FreeSlideSidebarComponent } from '../../components/free-slide-sidebar/free-slide-sidebar.component';
 import {
@@ -70,6 +69,8 @@ import { ConfirmationService, PrimeTemplate } from 'primeng/api';
 import { Ripple } from 'primeng/ripple';
 import { ConfirmPopupModule } from 'primeng/confirmpopup';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
+import { CdkScrollable } from '@angular/cdk/scrolling';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { CtrlDragCopyDirective } from '../../directives/ctrl-drag-copy.directive';
 import { SelectModule } from 'primeng/select';
 import { PopoverModule } from 'primeng/popover';
@@ -89,15 +90,15 @@ import {
     FormsModule,
     ReactiveFormsModule,
     PageContainerComponent,
-    CardModule,
     InputTextModule,
-    NgScrollbar,
     PreviewSlideComponent,
     FreeSlideSidebarComponent,
     PixiSlideEditorV2Component,
     PrimeTemplate,
     Ripple,
     DragDropModule,
+    CdkScrollable,
+    NgScrollbar,
     CtrlDragCopyDirective,
     PopoverModule,
     SelectModule,
@@ -257,8 +258,9 @@ export class FreeSlideComponent implements AfterViewInit {
 
   private saveTrigger$ = new Subject<void>();
   private previewTrigger$ = new Subject<void>();
-  // Track last saved content hash per slide to avoid redundant preview uploads
-  private lastContentHashBySlideId = new Map<string, string>();
+  private savedEditorState?: string;
+  private pendingSave = Promise.resolve();
+  private selectionVersion = 0;
   private isLoadingSlideIntoEditor = false;
 
   private loadVersion = 0;
@@ -495,6 +497,7 @@ export class FreeSlideComponent implements AfterViewInit {
   }
 
   async onSelectSlide(slide: SlideDto | Slide) {
+    const selection = ++this.selectionVersion;
     // Автосохранение текущего слайда перед переключением
     if (
       this.loadedSlideId &&
@@ -509,12 +512,15 @@ export class FreeSlideComponent implements AfterViewInit {
       return;
     }
 
+    if (selection !== this.selectionVersion) return;
+
     this.slideForm.patchValue({ name: slide.name }, { emitEvent: false });
     this.slideForm.markAsPristine();
 
     this.currentSlideId = slide.id;
     this.currentSlideIndex = slide.index;
     this.loadedSlideId = '';
+    this.savedEditorState = undefined;
     this.slideService.setLivePreviewObjectUrl(null);
 
     // Обновляем UI/стор сразу, чтобы клик по слайду ощущался мгновенно
@@ -560,8 +566,6 @@ export class FreeSlideComponent implements AfterViewInit {
           if (version !== this.loadVersion) {
             return;
           }
-          this.loadedSlideId = slide.id;
-          this.isLoadingSlideIntoEditor = false;
 
           // После десериализации прогоняем layout для всех текстовых нод,
           // но делаем это асинхронно и с защитой от гонок.
@@ -570,21 +574,16 @@ export class FreeSlideComponent implements AfterViewInit {
             await this.pixiEditor.fitAllTextNodes();
           })();
         } catch (e) {
+          if (version !== this.loadVersion) return;
           console.error('Error parsing slide data, clearing editor', e);
           this.pixiEditor.clearAllNodes();
-          this.isLoadingSlideIntoEditor = false;
         }
-      } else {
-        this.pixiEditor.clearAllNodes();
-        if (version !== this.loadVersion) {
-          return;
-        }
-        this.loadedSlideId = slide.id;
-        this.isLoadingSlideIntoEditor = false;
       }
-    } else {
-      this.isLoadingSlideIntoEditor = false;
+
+      this.savedEditorState = this.editorContentKey(this.pixiEditor.serializer.serializeState());
+      this.loadedSlideId = slide.id;
     }
+    this.isLoadingSlideIntoEditor = false;
 
     this.store
       .select(selectFreeSlideCastingStarted)
@@ -602,108 +601,93 @@ export class FreeSlideComponent implements AfterViewInit {
       });
   }
 
+  private editorContentKey(state: SerializedState): string {
+    // Viewport dimensions and measured font size can change without an edit.
+    return JSON.stringify({
+      aspectRatio: state.aspectRatio,
+      zoom: state.zoom,
+      nodes: state.nodes.map((node) => node.type === 'text'
+        ? { ...node, actualFontSize: undefined }
+        : node),
+    });
+  }
+
   async onSaveSlide(
     options: { isNavigatingAway?: boolean; slideId?: string } = {}
   ) {
-    const completeSaveRequest = () => {
-      this.slideService.saveCompleted$.next();
-    };
+    const targetSlideId = options.slideId || this.loadedSlideId;
+    const save = this.pendingSave.then(() => this.saveLoadedSlide(targetSlideId, options));
+    this.pendingSave = save.catch((error) => {
+      console.error('[FreeSlide] Failed to save slide', error);
+    });
 
-    if (!this.pixiEditor) {
-      console.warn('[FreeSlide] Cannot save: pixiEditor is not ready');
-      completeSaveRequest();
+    await save;
+    this.slideService.saveCompleted$.next();
+  }
+
+  private async saveLoadedSlide(
+    targetSlideId: string,
+    options: { isNavigatingAway?: boolean }
+  ): Promise<void> {
+    if (!this.pixiEditor || !targetSlideId || targetSlideId !== this.loadedSlideId
+      || this.isLoadingSlideIntoEditor) {
       return;
     }
 
-    const targetSlideId =
-      options.slideId || this.loadedSlideId || this.currentSlideId;
-    if (!targetSlideId) {
-      completeSaveRequest();
-      return;
-    }
-
-    // Никогда не сохраняем состояние редактора в слайд, который не загружен в Pixi.
-    // Иначе при быстром переключении можно перезаписать контент другого слайда.
-    if (this.loadedSlideId && targetSlideId !== this.loadedSlideId) {
-      completeSaveRequest();
-      return;
-    }
+    const currentSlide = this.slideService.slidesMap.get(targetSlideId);
+    if (!currentSlide) return;
 
     const editorState = this.pixiEditor.serializer.serializeState();
-    const htmlString = JSON.stringify(editorState);
-    // Compute a simple content hash based on serialized editor state
-    const contentHash = htmlString;
-
-    // Reuse existing preview asset if content hasn't changed
-    let assetId: string | undefined;
-    const currentSlide = this.slideService.slidesMap.get(targetSlideId);
-
-    const lastHash = this.lastContentHashBySlideId.get(targetSlideId);
-    if (lastHash !== contentHash) {
-      // Если за время генерации превью пользователь переключился на другой слайд — отменяем.
-      if (this.loadedSlideId && this.loadedSlideId !== targetSlideId) return;
-      const blob = await this.pixiEditor.generateSnapshot({ resolution: 0.6 });
-      if (this.loadedSlideId && this.loadedSlideId !== targetSlideId) return;
-      if (blob) {
-        // Upload new preview first; backend deduplicates by content hash
-        const newAssetId = await this.assetStorage.saveAsset(
-          blob,
-          'image/jpeg',
-          undefined,
-          'preview'
-        );
-        if (this.loadedSlideId && this.loadedSlideId !== targetSlideId) return;
-        const oldAssetId = currentSlide?.previewAssetId;
-
-        // If old asset exists and differs from new one, delete it only if not reused elsewhere
-        if (oldAssetId && oldAssetId !== newAssetId) {
-          const isReused = this.isAssetUsedByPreviewOrContent(
-            oldAssetId,
-            targetSlideId
-          );
-          if (!isReused) {
-            try {
-              await this.assetStorage.deleteAsset(oldAssetId);
-            } catch (err) {
-              console.warn(
-                '[FreeSlide] Failed to delete old preview asset',
-                err
-              );
-            }
-          }
-        }
-
-        assetId = newAssetId;
-      }
-    } else {
-      // No visual change; keep existing preview asset
-      assetId = currentSlide?.previewAssetId;
+    const contentKey = this.editorContentKey(editorState);
+    const contentChanged = contentKey !== this.savedEditorState;
+    const name = this.slideForm.getRawValue().name;
+    if (!contentChanged && name === currentSlide.name) {
+      this.slideForm.markAsPristine();
+      return;
     }
 
-    // const { id } = RouteParamsReducerHelper.reduceSnapshot(this.route.snapshot);
+    const oldAssetId = currentSlide.previewAssetId;
+    let assetId = oldAssetId;
+    let previewSaved = false;
+    if (contentChanged) {
+      const blob = await this.pixiEditor.generateSnapshot({ resolution: 0.6 });
+      if (this.loadedSlideId !== targetSlideId) return;
+      if (blob) {
+        assetId = await this.assetStorage.saveAsset(blob, 'image/jpeg', undefined, 'preview');
+        previewSaved = true;
+        if (this.loadedSlideId !== targetSlideId) return;
+      }
+    }
 
-    const slidePayload = {
-      id: targetSlideId,
-      name:
-        targetSlideId === this.currentSlideId
-          ? this.slideForm.getRawValue().name
-          : currentSlide?.name ?? this.slideForm.getRawValue().name,
-      index:
-        targetSlideId === this.currentSlideId
-          ? this.currentSlideIndex
-          : currentSlide?.index ?? this.currentSlideIndex,
-      content: htmlString,
+    const latestSlide = this.slideService.slidesMap.get(targetSlideId);
+    if (!latestSlide) return;
+
+    const slidePayload: Slide = {
+      ...latestSlide,
+      name,
+      content: contentChanged ? JSON.stringify(editorState) : latestSlide.content,
       previewAssetId: assetId,
     };
 
     this.slideService.updateSlide(slidePayload, {
       suppressUiUpdate: !!options.isNavigatingAway,
     });
+    // If snapshot generation was unavailable, retry it on the next save.
+    if (!contentChanged || previewSaved) {
+      this.savedEditorState = contentKey;
+    }
+    if (this.slideForm.getRawValue().name === name) {
+      this.slideForm.markAsPristine();
+    }
 
-    this.slideForm.markAsPristine();
-
-    // Update content hash after successful update attempt
-    this.lastContentHashBySlideId.set(targetSlideId, contentHash);
+    if (oldAssetId && oldAssetId !== assetId
+      && !this.isAssetUsedByPreviewOrContent(oldAssetId, targetSlideId)) {
+      try {
+        await this.assetStorage.deleteAsset(oldAssetId);
+      } catch (error) {
+        console.warn('[FreeSlide] Failed to delete old preview asset', error);
+      }
+    }
 
     // Live-sync logic: if casting is active for this slide, dispatch an update.
     if (!options.isNavigatingAway) {
@@ -731,16 +715,13 @@ export class FreeSlideComponent implements AfterViewInit {
             if (liveSyncEnabled) {
               this.store.dispatch(
                 FreeSlideActions[FreeSlideActionsEnum.liveUpdateSlide]({
-                  slide: slidePayload as Slide,
+                  slide: slidePayload,
                 })
               );
             }
           }
         });
     }
-
-    // Notify that save is complete
-    completeSaveRequest();
   }
 
   async onDuplicateSlide() {
@@ -777,69 +758,75 @@ export class FreeSlideComponent implements AfterViewInit {
     await this.onSelectSlide(newSlide);
   }
 
-  async onDeleteSelected() {
-    if (this.currentSlideIndex === 0) {
-      console.warn('[FreeSlide] Cannot delete the first slide.');
+  protected readonly deleteSlideError = signal(false);
+  protected deletePopupPosition: Record<string, string> = {};
+
+  protected confirmDeleteSlide(slide: Slide, event: MouseEvent): void {
+    if (!(event.currentTarget instanceof HTMLElement)) return;
+
+    const button = event.currentTarget.getBoundingClientRect();
+    this.deletePopupPosition = {
+      '--slide-delete-anchor-x': `${button.left + button.width / 2}px`,
+      '--slide-delete-anchor-y': `${button.top}px`,
+    };
+
+    this.confirmationService.confirm({
+      key: 'delete-slide',
+      target: event.currentTarget,
+      message: `Удалить «${slide.name}»?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Удалить',
+      rejectLabel: 'Отмена',
+      acceptButtonProps: { severity: 'danger' },
+      accept: () => void this.deleteSlide(slide.id),
+    });
+  }
+
+  private async deleteSlide(slideId: string): Promise<void> {
+    await this.pendingSave;
+
+    const slides = this.slideService.slidesMap;
+    const slide = slides.get(slideId);
+    if (!slide || slides.size < 2) return;
+
+    const adjacent = this.slideService.getSlideByIndex(slide.index + 1)
+      ?? this.slideService.getSlideByIndex(slide.index - 1);
+    const presentationId = this.presentationId();
+    this.deleteSlideError.set(false);
+    try {
+      await this.slideService.removeSlide(slideId);
+    } catch {
+      if (this.presentationId() === presentationId) this.deleteSlideError.set(true);
       return;
     }
+    if (this.presentationId() !== presentationId || this.destroyRef.destroyed) return;
 
-    const slideToDelete = this.slideService.slidesMap.get(this.currentSlideId);
-    if (slideToDelete?.previewAssetId) {
-      // Check if any other slide uses this asset
-      const allSlides = Array.from(this.slideService.slidesMap.values());
-      const isAssetReused =
-        allSlides.some(
-          (s) =>
-            s.id !== slideToDelete.id &&
-            s.previewAssetId === slideToDelete.previewAssetId
-        ) || this.isAssetUsedInSlideContent(slideToDelete.previewAssetId);
-
-      if (!isAssetReused) {
-        // Only delete if it's not reused
-        try {
-          await this.assetStorage.deleteAsset(slideToDelete.previewAssetId);
-        } catch (err) {
-          console.warn(
-            '[FreeSlide] Failed to delete preview asset on slide deletion',
-            err
-          );
-        }
-      }
+    if (slideId === this.currentSlideId) {
+      const nextSlide = adjacent && this.slideService.slidesMap.get(adjacent.id);
+      if (nextSlide) await this.onSelectSlide(nextSlide);
+    } else {
+      const selected = this.slideService.slidesMap.get(this.currentSlideId);
+      if (selected) this.currentSlideIndex = selected.index;
+      this.cdr.markForCheck();
     }
 
-    const nextSlide = this.slideService.getSlideByIndex(
-      this.currentSlideIndex + 1
-    );
-    const prevSlide = this.slideService.getSlideByIndex(
-      this.currentSlideIndex - 1
-    );
-
-    this.slideService.removeSlide(this.currentSlideId);
-
-    if (nextSlide) {
-      await this.onSelectSlide(nextSlide);
-    } else if (prevSlide) {
-      await this.onSelectSlide(prevSlide);
-    } else {
-      const list = Array.from(this.slideService.slidesMap.values());
-      if (list.length > 0) {
-        await this.onSelectSlide(list[list.length - 1]);
-      } else {
-        // Handle case where no slides are left
-        this.currentSlideId = '';
-        this.loadedSlideId = '';
-        this.currentSlideIndex = -1;
-        // this.currentSlideName = '';
-        this.pixiEditor.clearAllNodes();
-        this.cdr.markForCheck();
+    const assetId = slide.previewAssetId;
+    if (assetId && !this.isAssetUsedByPreviewOrContent(assetId, slideId)) {
+      try {
+        await this.assetStorage.deleteAsset(assetId);
+      } catch (error) {
+        console.warn('[FreeSlide] Failed to delete preview asset on slide deletion', error);
       }
     }
   }
 
-  onResetSlide() {
-    if (this.pixiEditor) {
+  protected async onResetSlide(slide: Slide): Promise<void> {
+    if (slide.id !== this.loadedSlideId) {
+      await this.onSelectSlide(slide);
+    }
+    if (this.pixiEditor && this.loadedSlideId === slide.id) {
       this.pixiEditor.clearAllNodes();
-      this.onSaveSlide();
+      await this.onSaveSlide({ slideId: slide.id });
     }
   }
 
@@ -939,7 +926,6 @@ export class FreeSlideComponent implements AfterViewInit {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe(() => {
-        this.previewTrigger$.next();
         this.saveTrigger$.next();
       });
 
@@ -952,6 +938,7 @@ export class FreeSlideComponent implements AfterViewInit {
             takeUntilDestroyed(this.destroyRef)
           )
           .subscribe(() => {
+            if (this.isLoadingSlideIntoEditor) return;
             this.previewTrigger$.next();
             this.saveTrigger$.next();
           });
@@ -974,6 +961,12 @@ export class FreeSlideComponent implements AfterViewInit {
     this.initKeyboardControl();
   }
 
+  constructor() {
+    const shell = inject(MainComponentService);
+    shell.hideMainHeader.set(true);
+    this.destroyRef.onDestroy(() => shell.hideMainHeader.set(false));
+  }
+
   ngAfterViewInit() {
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -994,6 +987,11 @@ export class FreeSlideComponent implements AfterViewInit {
         slideId: this.loadedSlideId || this.currentSlideId,
       });
     }
+    this.selectionVersion++;
+    this.loadVersion++;
+    this.loadedSlideId = '';
+    this.currentSlideId = '';
+    this.savedEditorState = undefined;
     this.changePresentation$.next();
     this.slideService.clear(); // Synchronously clear the state before async operations
 
@@ -1019,6 +1017,20 @@ export class FreeSlideComponent implements AfterViewInit {
 
         this.cdr.detectChanges();
       });
+  }
+
+  onSlideStripWheel(event: WheelEvent): void {
+    const strip = event.currentTarget;
+    if (!(strip instanceof HTMLElement)) return;
+    if (event.ctrlKey || !event.deltaY || Math.abs(event.deltaX) >= Math.abs(event.deltaY)
+      || strip.scrollWidth <= strip.clientWidth) {
+      return;
+    }
+
+    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? strip.clientWidth : 1;
+    event.preventDefault();
+    strip.scrollLeft += event.deltaY * unit;
   }
 
   onSlidesDrop(event: CdkDragDrop<any>) {
@@ -1057,12 +1069,6 @@ export class FreeSlideComponent implements AfterViewInit {
         slide.id !== excludePreviewSlideId && slide.previewAssetId === assetId;
       return isUsedAsPreview || this.contentUsesAsset(slide.content, assetId);
     });
-  }
-
-  private isAssetUsedInSlideContent(assetId: string): boolean {
-    return Array.from(this.slideService.slidesMap.values()).some((slide) =>
-      this.contentUsesAsset(slide.content, assetId)
-    );
   }
 
   private contentUsesAsset(

@@ -1,6 +1,5 @@
 <div class="transition-editor">
   <div class="transition-editor__header">
-    <h3 class="transition-editor__title">Эффекты переходов</h3>
     <div class="transition-editor__global-toggle">
       <p-checkbox
         [(ngModel)]="useGlobalTransition"
@@ -16,6 +15,8 @@
   </div>
 
   <form [formGroup]="transitionForm" class="transition-editor__form">
+    <lyri-slide-transition-preview #transitionPreview />
+
     <!-- Пресеты переходов -->
     <div class="transition-editor__section">
       <label class="transition-editor__label">Готовые эффекты</label>
@@ -27,10 +28,15 @@
               pButton
               class="transition-preset"
               [class.active]="transitionForm.value.type === preset.transition.type"
-              (click)="applyPreset(preset)"
+              (pointerenter)="transitionPreview.show(previewTransition(preset), presetBackground)"
+              (pointerleave)="transitionPreview.hide(presetBackground)"
+              (focus)="transitionPreview.show(previewTransition(preset), presetBackground)"
+              (blur)="transitionPreview.hide(presetBackground)"
+              (click)="applyPreset(preset); transitionPreview.show(previewTransition(preset), presetBackground, true)"
               pRipple
               [title]="preset.name"
             >
+              <span #presetBackground class="transition-preview-background" aria-hidden="true"></span>
               @if (preset.icon) {
                 <lyri-icon [name]="preset.icon"></lyri-icon>
               }
@@ -42,23 +48,9 @@
       </p-scrollPanel>
     </div>
 
-      <!-- Детальные настройки -->
+    @if (transitionForm.value.type !== 'none') {
       <div class="transition-editor__section">
         <label class="transition-editor__label">Детальные настройки</label>
-
-        <div class="form-field">
-          <label for="transition-type">Тип перехода</label>
-          <p-select
-            id="transition-type"
-            [options]="transitionTypes"
-            formControlName="type"
-            optionLabel="label"
-            optionValue="value"
-            placeholder="Выберите тип перехода"
-          />
-        </div>
-
-        @if (transitionForm.value.type !== 'none') {
           <div class="form-field">
             <label for="transition-duration">Длительность: {{ transitionForm.value.duration }}мс</label>
             <p-slider
@@ -106,8 +98,8 @@
               suffix=" мс"
             />
           </div>
-        }
       </div>
+    }
 
       <!-- Кнопки управления -->
       @if (hasTransition()) {

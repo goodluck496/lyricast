@@ -58,7 +58,7 @@ import { GuideLayer } from './guides';
 import { fromEvent, Subject } from 'rxjs';
 import { ContextMenuService } from './services/context-menu.service';
 import { AssetStorageService } from './services/asset-storage.service';
-import { auditTime, filter, takeUntil, tap } from 'rxjs/operators';
+import { filter, takeUntil, tap } from 'rxjs/operators';
 import {
   BrushNode,
   GroupNode,
@@ -182,6 +182,7 @@ export class PixiSlideEditorV2Component
   canUndo$ = this.history.canUndo$;
   canRedo$ = this.history.canRedo$;
 
+  private hostResizeObserver?: ResizeObserver;
   private destroy$ = new Subject<void>();
   private hideTextPanelTimer?: number;
   textPanelVisible = false;
@@ -304,18 +305,21 @@ export class PixiSlideEditorV2Component
     this.overlay.teardownEditor();
     this.overlay.detachIframe();
     this.plugins.forEach((plugin) => plugin.dispose?.());
+    this.hostResizeObserver?.disconnect();
     this.app?.destroy(true);
   }
 
   private async initPixi() {
+    const host = this.hostRef.nativeElement;
     const app = new Application();
     await app.init({
-      resizeTo: this.hostRef.nativeElement,
+      width: Math.max(1, host.clientWidth),
+      height: Math.max(1, host.clientHeight),
       background: this.cfg.background,
       antialias: true,
       resolution: 1,
     });
-    this.hostRef.nativeElement.appendChild(app.canvas);
+    host.appendChild(app.canvas);
 
     const world = new Container() as WorldContainer;
     world.app = app;
@@ -370,7 +374,6 @@ export class PixiSlideEditorV2Component
       });
 
     // Context menu at cursor (RxJS)
-    const host = this.hostRef.nativeElement as HTMLDivElement;
     fromEvent<MouseEvent>(host, 'contextmenu')
       .pipe(takeUntil(this.destroy$))
       .subscribe((event) => {
@@ -479,17 +482,20 @@ export class PixiSlideEditorV2Component
         }
       });
 
-    // Keep grid size and scene bounds on renderer resize
-    this.utils
-      .fromPixi(this.app.stage, 'resize')
-      .pipe(auditTime(16), takeUntil(this.destroy$)) // auditTime to prevent excessive calls
-      .subscribe(() => {
-        if (!this.app || this.app.stage.destroyed) return;
-        this.grid.width = this.app.renderer.width;
-        this.grid.height = this.app.renderer.height;
-        this.sceneViewport.resetCanonicalDimensions(); // <-- СБРОС КЭША
-        this.sceneViewport.updateSceneBounds();
-      });
+    // The host can resize independently of the window when the properties panel moves.
+    this.hostResizeObserver = new ResizeObserver(() => {
+      const { clientWidth: width, clientHeight: height } = host;
+      if (!width || !height || (width === app.screen.width && height === app.screen.height)) {
+        return;
+      }
+
+      app.renderer.resize(width, height);
+      this.grid.width = width;
+      this.grid.height = height;
+      this.sceneViewport.resetCanonicalDimensions();
+      this.sceneViewport.updateSceneBounds();
+    });
+    this.hostResizeObserver.observe(host);
 
     // Global command handlers
     this.bus.commands$

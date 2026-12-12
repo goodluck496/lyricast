@@ -184,6 +184,18 @@ ipcMain.handle(ElectronCommonEvents.SEND, (event, rawPayload) => {
   });
 });
 
+void app.whenReady().then(() => {
+  const notifyDisplaysChanged = () => {
+    const mainWindow = App.openedWindows[AppWindowTypes.MAIN];
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send(ElectronAppEvents.DISPLAYS_CHANGED);
+    }
+  };
+  screen.on('display-added', notifyDisplaysChanged);
+  screen.on('display-removed', notifyDisplaysChanged);
+  screen.on('display-metrics-changed', notifyDisplaysChanged);
+});
+
 ipcMain.handle(ElectronAppEvents.GET_DISPLAYS, () => {
   const displays = screen.getAllDisplays();
   const primaryId = screen.getPrimaryDisplay().id;

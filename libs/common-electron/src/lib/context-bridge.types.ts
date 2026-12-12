@@ -8,6 +8,7 @@ export interface NdiStreamConfig {
   role: OutputRole;
   castingPath?: string[];
   fps?: number;
+  adaptiveFps?: boolean;
   width?: number;
   height?: number;
   hasAlpha?: boolean;
@@ -79,6 +80,7 @@ export type Context = {
   closeWindow: (arg: CloseWindowArgs) => Promise<void>;
   closeCastingWindow?: (channelId: string) => Promise<void>;
   closeAllCastingWindows?: () => Promise<void>;
+  onDisplaysChanged?: (callback: () => void) => () => void;
   getDisplays: () => Promise<AppDisplay[]>;
 
   send: (data: EventData) => void;

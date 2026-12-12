@@ -1,8 +1,10 @@
 import { BrowserWindow, NativeImage, Session, WebContents, WebFrameMain } from 'electron';
 import App, { DEFAULT_WEB_PREF } from '../app';
 import {
+  ndiStreamConfig, ndiFps, NDI_RESOLUTIONS,
   NdiPreviewCursor, NdiPreviewFrame, NdiPreviewInput, NdiStreamConfig, OutputChannelConfig,
 } from '@lyri-cast/common-electron';
+import { NdiVideoOutput } from './ndi-video-output';
 import { NdiPreviewInputForwarder } from './ndi-preview-input';
 
 declare const __non_webpack_require__: any;
@@ -119,19 +121,25 @@ export class NdiBroadcasterService {
 
       const sender = await this.grandi.send({
         name: config.streamName,
-        clockVideo: true,
+        clockVideo: false,
         clockAudio: false,
       });
 
-      const width = config.width || (config.height === 720 ? 1280 : 1920);
-      const height = config.height || 1080;
-      const fps = config.fps || 30;
+      const renderSize = NDI_RESOLUTIONS['1080p'];
+      const { width, height } = Object.values(NDI_RESOLUTIONS).find(
+        (size) => size.height === config.height && (!config.width || size.width === config.width)
+      ) ?? renderSize;
+      const fps = ndiFps(config.fps);
+      const output = new NdiVideoOutput({
+        width,
+        height,
+        adaptiveFps: fps > 5 && config.adaptiveFps,
+      });
 
       // Create virtual offscreen BrowserWindow
       const offscreenWin = new BrowserWindow({
         show: false,
-        width,
-        height,
+        ...renderSize,
         useContentSize: true,
         backgroundColor: '#000000',
         webPreferences: {
@@ -166,7 +174,6 @@ export class NdiBroadcasterService {
 
       offscreenWin.webContents.setFrameRate(fps);
 
-      let isSending = false;
       const session: ActiveStreamSession = {
         config,
         sender,
@@ -182,43 +189,40 @@ export class NdiBroadcasterService {
         }
       };
 
-      // Handle paint events from virtual offscreen renderer
+      // A static slide may never repaint after a receiver connects.
       offscreenWin.webContents.on('paint', (_event, _dirty, image) => {
-        if (!image.isEmpty()) {
-          session.previewFrame = image;
-          session.previewRevision++;
-        }
-        if (!sender || isSending) return;
-        const size = image.getSize();
-        if (size.width === 0 || size.height === 0) return;
+        if (image.isEmpty()) return;
+        session.previewFrame = image;
+        session.previewRevision++;
+      });
 
-        isSending = true;
+      // Sample the latest paint at the configured rate, without queuing stale frames.
+      const writeFrame = (data: Buffer): Promise<void> => sender.video({
+        xres: width,
+        yres: height,
+        frameRateN: fps,
+        frameRateD: 1,
+        pictureAspectRatio: width / height,
+        fourCC: this.grandi.FourCC.BGRA,
+        frameFormatType: this.grandi.FrameType.Progressive,
+        lineStrideBytes: width * 4,
+        data,
+      });
+      const sendLatestFrame = async () => {
+        const image = session.previewFrame;
+        if (!image || !session.active) return;
         try {
-          const bitmap = image.getBitmap();
-          sender
-            .video({
-              xres: size.width,
-              yres: size.height,
-              frameRateN: fps,
-              frameRateD: 1,
-              pictureAspectRatio: size.width / size.height,
-              fourCC: this.grandi.FourCC.BGRA,
-              frameFormatType: this.grandi.FrameType.Progressive,
-              lineStrideBytes: size.width * 4,
-              data: bitmap,
-            })
-            .catch(reportFrameError)
-            .finally(() => {
-              isSending = false;
-            });
+          await output.send(image, sender.connections(), writeFrame);
         } catch (error) {
           reportFrameError(error);
-          isSending = false;
         }
-      });
+      };
+      const videoTimer = setInterval(sendLatestFrame, 1000 / fps);
 
       this.activeStreams.set(config.channelId, session);
       offscreenWin.once('closed', () => {
+        session.active = false;
+        clearInterval(videoTimer);
         App.castingWindowProcessIds.delete(procId);
         delete App.openedWindowTypesByProcess[procId];
         if (App.castingWindows.get(config.channelId) === offscreenWin) {
@@ -371,20 +375,7 @@ export class NdiBroadcasterService {
 
     for (const channel of channels) {
       if (channel.targetType === 'ndi' && channel.autoStart && channel.enabled) {
-        const streamName =
-          channel.ndiStreamName || `Lyricast-${channel.name.replace(/\s+/g, '-')}`;
-        const fps = channel.ndiFps || 30;
-        const is720 = channel.ndiResolution === '720p';
-
-        await this.startBroadcast({
-          channelId: channel.id,
-          streamName,
-          role: channel.role,
-          fps,
-          width: is720 ? 1280 : 1920,
-          height: is720 ? 720 : 1080,
-          hasAlpha: channel.role === 'lower_third',
-        });
+        await this.startBroadcast(ndiStreamConfig(channel));
       }
     }
   }

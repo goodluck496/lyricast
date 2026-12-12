@@ -175,6 +175,7 @@ function createOpenCastingEffect<State>({
         }
 
         return getDisplayForCasting().pipe(
+          take(1),
           switchMap((display) =>
             from(
               window.electronContext.openWindow({

@@ -1,8 +1,9 @@
-import { inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import {
   APP_COMMON_ACTIONS,
   AppDisplay,
   AppWindowTypes,
+  ndiStreamConfig,
   OutputChannelConfig,
   OutputRole,
   OutputTargetType,
@@ -50,7 +51,19 @@ export const DEFAULT_OUTPUT_CHANNELS: OutputChannelConfig[] = [
 export class SettingsService {
   winSrv = inject(WindowService);
 
-  displays: AppDisplay[] = [];
+  private readonly displayList = signal<AppDisplay[]>([]);
+  private displayRequest = 0;
+
+  get displays(): AppDisplay[] {
+    return this.displayList();
+  }
+
+  constructor() {
+    const unsubscribe = this.winSrv.electronContext.onDisplaysChanged?.(() => {
+      void this.loadDisplays();
+    });
+    if (unsubscribe) inject(DestroyRef).onDestroy(unsubscribe);
+  }
 
   private displayForCasting$ = new BehaviorSubject<AppDisplay | null>(null);
   private channels$ = new BehaviorSubject<OutputChannelConfig[]>([]);
@@ -65,6 +78,7 @@ export class SettingsService {
 
     await this.loadDisplays();
     await this.loadPersistedSettings();
+    this.syncSelectedDisplay();
     this.initialized = true;
     return this;
   }
@@ -207,24 +221,11 @@ export class SettingsService {
   async startNdiChannel(channel: OutputChannelConfig, castingPath?: string[]): Promise<boolean> {
     if (!this.winSrv.electronContext.startNdiBroadcast) return false;
 
-    const streamName =
-      channel.ndiStreamName || `Lyricast-${channel.name.replace(/\s+/g, '-')}`;
-    const fps = channel.ndiFps || 30;
-    const is720 = channel.ndiResolution === '720p';
-
+    const config = ndiStreamConfig(channel, castingPath);
     try {
-      return await this.winSrv.electronContext.startNdiBroadcast({
-        channelId: channel.id,
-        streamName,
-        role: channel.role,
-        castingPath,
-        fps,
-        width: is720 ? 1280 : 1920,
-        height: is720 ? 720 : 1080,
-        hasAlpha: channel.role === 'lower_third',
-      });
+      return await this.winSrv.electronContext.startNdiBroadcast(config);
     } catch (error) {
-      console.error(`[NDI] Не удалось открыть канал "${streamName}".`, error);
+      console.error(`[NDI] Не удалось открыть канал "${config.streamName}".`, error);
       return false;
     }
   }
@@ -269,22 +270,26 @@ export class SettingsService {
     }
   }
 
-  private async loadDisplays(): Promise<AppDisplay[]> {
+  private async loadDisplays(): Promise<void> {
+    const request = ++this.displayRequest;
     try {
-      const displays: AppDisplay[] = await this.winSrv.electronContext.getDisplays();
-      this.displays = displays || [];
+      const displays = await this.winSrv.electronContext.getDisplays();
+      if (request !== this.displayRequest) return;
+      this.displayList.set(displays);
+      this.syncSelectedDisplay();
+    } catch (error) {
+      console.warn('Failed to refresh displays', error);
+    }
+  }
 
-      if (this.displays.length === 1) {
-        this.displayForCasting$.next(this.displays[0]);
-      } else {
-        const secondary = this.displays.find((el) => !el.primary);
-        this.displayForCasting$.next(secondary || this.displays[0]);
-      }
-
-      return this.displays;
-    } catch {
-      this.displays = [];
-      return [];
+  private syncSelectedDisplay(): void {
+    const main = this.getChannels().find((channel) => channel.id === 'main');
+    const selected = this.getDisplayById(main?.displayId)
+      ?? this.displays.find((display) => !display.primary)
+      ?? this.displays[0]
+      ?? null;
+    if (selected !== this.displayForCasting$.value) {
+      this.displayForCasting$.next(selected);
     }
   }
 
@@ -344,7 +349,7 @@ export class SettingsService {
       const existing =
         (await this.winSrv.electronContext.loadUserSettings()) || {};
       await this.winSrv.electronContext.saveUserSettings({
-        ...existing,
+        ...(existing && typeof existing === 'object' ? existing : {}),
         ...payload,
       });
     } catch {

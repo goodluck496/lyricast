@@ -31,6 +31,13 @@ contextBridge.exposeInMainWorld('electron', {
     ipcRenderer.invoke(ElectronActionEvents.CLOSE_WINDOW, { type: AppWindowTypes.CASTING, channelId }),
   closeAllCastingWindows: () =>
     ipcRenderer.invoke(ElectronActionEvents.CLOSE_WINDOW, { type: AppWindowTypes.CASTING }),
+  onDisplaysChanged: (callback: () => void) => {
+    const listener = () => callback();
+    ipcRenderer.on(ElectronAppEvents.DISPLAYS_CHANGED, listener);
+    return () => {
+      ipcRenderer.removeListener(ElectronAppEvents.DISPLAYS_CHANGED, listener);
+    };
+  },
   getDisplays: () => ipcRenderer.invoke(ElectronAppEvents.GET_DISPLAYS),
   send: (data: EventData) => {
     const str = JSON.stringify(data);

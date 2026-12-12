@@ -22,6 +22,7 @@ export const ElectronAppEvents = {
   READY: 'ready',
   ACTIVATE: 'activate',
   GET_DISPLAYS: 'get-displays',
+  DISPLAYS_CHANGED: 'displays-changed',
 } as const;
 
 //перенести в libs

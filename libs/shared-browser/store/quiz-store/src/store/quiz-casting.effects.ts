@@ -11,7 +11,7 @@ import { APP_COMMON_ACTIONS, AppWindowTypes } from '@lyri-cast/common-electron';
 import { QuizActions, QuizActionsEnum, QuizActionSource } from './quiz.actions';
 import { QuizStateCasting } from './quiz.reducers';
 import { selectQuizCastingProcess } from './quiz.selectors';
-import { filter, map, switchMap, withLatestFrom } from 'rxjs/operators';
+import { filter, map, switchMap, take, withLatestFrom } from 'rxjs/operators';
 import { of, from } from 'rxjs';
 
 @Injectable()
@@ -39,6 +39,7 @@ export class QuizCastingEffects {
         }
 
         return this.settingsSrv.getDisplayForCasting().pipe(
+          take(1),
           switchMap((display) =>
             from(
               this.window.electronContext.openWindow({

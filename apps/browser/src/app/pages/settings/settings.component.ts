@@ -22,6 +22,10 @@ import {
 import {
   AppDisplay,
   AppWindowTypes,
+  NDI_PROFILES,
+  NDI_RESOLUTIONS,
+  NdiResolution,
+  ndiFps,
   OutputChannelConfig,
   OutputRole,
   OutputTargetType,
@@ -43,6 +47,7 @@ import { TableModule } from 'primeng/table';
 import { InputTextModule } from 'primeng/inputtext';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
+import { SliderModule } from 'primeng/slider';
 import { DialogModule } from 'primeng/dialog';
 import { SongDictionariesManagerComponent } from '../../components/song-dictionaries-manager/song-dictionaries-manager.component';
 import { BibleDictionariesManagerComponent } from '../../components/bible-dictionaries-manager/bible-dictionaries-manager.component';
@@ -67,6 +72,7 @@ import { BibleDictionariesManagerComponent } from '../../components/bible-dictio
     TagModule,
     TooltipModule,
     DialogModule,
+    SliderModule,
     SongDictionariesManagerComponent,
     BibleDictionariesManagerComponent,
   ],
@@ -92,31 +98,49 @@ export class SettingsComponent implements OnInit, OnDestroy {
   isLoggingInGoogle = false;
   googleAuthError = '';
 
-  displays: AppDisplay[] = [];
+  get displays(): AppDisplay[] {
+    return this.settingsSrv.displays;
+  }
   channels: OutputChannelConfig[] = [];
   emulationMode = false;
 
   isNdiDialogVisible = false;
   selectedNdiChannel: OutputChannelConfig | null = null;
   ndiStreamName = '';
-  ndiFps: 30 | 60 = 30;
-  ndiResolution: '1080p' | '720p' = '1080p';
+  ndiFps = 30;
+  ndiResolution: NdiResolution = '1080p';
+  ndiAdaptiveFps = false;
+  ndiProfile: (typeof NDI_PROFILES)[number] | null = null;
 
-  readonly ndiFpsOptions = [
-    { label: '30 FPS (Стандартно, низкая нагрузка)', value: 30 as const },
-    { label: '60 FPS (Максимальная плавность)', value: 60 as const },
+  readonly ndiProfileOptions = [
+    ...NDI_PROFILES.map((profile) => ({
+      label: `${profile.label} · ${profile.resolution} · ${profile.fps} FPS`,
+      value: profile,
+    })),
+    { label: 'Пользовательский', value: null },
   ];
 
-  readonly ndiResolutionOptions = [
-    { label: '1080p Full HD (1920x1080)', value: '1080p' as const },
-    { label: '720p HD (1280x720)', value: '720p' as const },
-  ];
+  readonly ndiResolutionOptions = Object.entries(NDI_RESOLUTIONS).map(
+    ([value, size]) => ({ value, label: `${value} (${size.width} × ${size.height})` })
+  );
+
+  onSelectNdiProfile(profile: typeof this.ndiProfile) {
+    this.ndiProfile = profile;
+    if (profile) {
+      this.ndiFps = profile.fps;
+      this.ndiResolution = profile.resolution;
+    }
+  }
 
   onOpenNdiSettings(channel: OutputChannelConfig) {
     this.selectedNdiChannel = channel;
     this.ndiStreamName = channel.ndiStreamName || `Lyricast-${channel.name}`;
-    this.ndiFps = channel.ndiFps || 30;
+    this.ndiFps = ndiFps(channel.ndiFps);
     this.ndiResolution = channel.ndiResolution || '1080p';
+    this.ndiAdaptiveFps = channel.ndiAdaptiveFps === true;
+    this.ndiProfile = NDI_PROFILES.find(
+      (profile) => profile.resolution === this.ndiResolution && profile.fps === this.ndiFps
+    ) ?? null;
     this.isNdiDialogVisible = true;
     this.cdr.markForCheck();
   }
@@ -126,6 +150,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     await this.settingsSrv.updateChannel(this.selectedNdiChannel.id, {
       ndiStreamName: this.ndiStreamName.trim(),
       ndiFps: this.ndiFps,
+      ndiAdaptiveFps: this.ndiAdaptiveFps,
       ndiResolution: this.ndiResolution,
     });
     this.isNdiDialogVisible = false;
@@ -211,7 +236,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
       });
 
     const srv = await this.settingsSrv.init();
-    this.displays = [...srv.displays];
     this.channels = [...srv.getChannels()];
     this.emulationMode = srv.getEmulationMode();
 

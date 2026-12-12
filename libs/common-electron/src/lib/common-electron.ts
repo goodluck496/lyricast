@@ -1,3 +1,4 @@
+import type { NdiResolution } from './ndi-quality';
 import Display = Electron.Display;
 
 export enum AppWindowTypes {
@@ -21,6 +22,7 @@ export interface OutputChannelConfig {
   enabled: boolean;
   autoStart: boolean;
   ndiStreamName?: string;
-  ndiFps?: 30 | 60;
-  ndiResolution?: '1080p' | '720p';
+  ndiFps?: number;
+  ndiResolution?: NdiResolution;
+  ndiAdaptiveFps?: boolean;
 }

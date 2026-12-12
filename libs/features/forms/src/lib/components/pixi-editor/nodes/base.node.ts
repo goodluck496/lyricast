@@ -211,23 +211,19 @@ export abstract class NodeBase extends Container {
 
     // Создаем или обновляем каждый хэндл
     for (const handleName of handleNames) {
-      let handleGraphics = this.handleRects[handleName];
-
-      // Создаем новый хэндл, если его еще нет
-      if (!handleGraphics) {
-        handleGraphics = new Graphics();
-        this.handleRects[handleName] = handleGraphics;
-        this.handlesContainer.addChild(handleGraphics);
-        handleGraphics.eventMode = 'static';
-
-        // Область клика зависит от типа хэндла
-        handleGraphics.hitArea =
-          handleName === 'rot'
-            ? new Rectangle(-12, -12, 24, 24) // Больше для хэндла поворота
-            : new Rectangle(-10, -10, 20, 20); // Стандартный размер
+      const existing = this.handleRects[handleName];
+      if (existing) {
+        existing.position.set(...handlePositions[handleName]);
+        continue;
       }
 
-      handleGraphics.clear();
+      const handleGraphics = new Graphics();
+      this.handleRects[handleName] = handleGraphics;
+      this.handlesContainer.addChild(handleGraphics);
+      handleGraphics.eventMode = 'static';
+      handleGraphics.hitArea = handleName === 'rot'
+        ? new Rectangle(-12, -12, 24, 24)
+        : new Rectangle(-10, -10, 20, 20);
 
       // Добавляем метаданные к Graphics
       const graphicsWithMeta =

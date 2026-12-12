@@ -10,7 +10,7 @@ import { GuideLayer } from '../guides';
 import { CommandBusService } from './command-bus.service';
 import { EditorUtilsService } from './editor-utils.service';
 import { OverlayService } from './overlay.service';
-import { NodeBase } from '../nodes';
+import { NodeBase, TextNode } from '../nodes';
 
 export interface DragResizeContext {
   cfg: EditorConfig;
@@ -172,7 +172,6 @@ export class DragResizeService {
         switchMap((startState) =>
           move$.pipe(
             map((moveEvent) => ctx.utils.toWorldLocal(moveEvent, ctx.world)),
-            auditTime(0),
             map((worldPoint) => {
               if (startState.handleName === 'rot') {
                 const cosine0 = Math.cos(startState.begin.rotation || 0);
@@ -233,6 +232,7 @@ export class DragResizeService {
               return result;
             }),
             takeUntil(up$.pipe(tap(() => {
+              if (node instanceof TextNode) node.finishResize();
               // При завершении resize/rotate сохраняем команду в историю
               if (ctx.history) {
                 if (startState.handleName === 'rot') {
@@ -287,8 +287,11 @@ export class DragResizeService {
         } else {
           const r = result as ResizeResult;
           node.position.set(r.nextX, r.nextY);
-          node.applyBoxSize(r.nextW, r.nextH);
-          node.drawHandles();
+          if (node instanceof TextNode) {
+            node.previewResize(r.nextW, r.nextH);
+          } else {
+            node.applyBoxSize(r.nextW, r.nextH);
+          }
           ctx.bus.emit({ t: 'RESIZE', id: node.id, w: node.w, h: node.h });
           ctx.overlay?.syncToNode(node);
         }

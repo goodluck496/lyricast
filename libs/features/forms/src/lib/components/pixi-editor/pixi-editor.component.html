@@ -94,7 +94,8 @@
                   <input
                     matSliderStartThumb
                     name="fontMin"
-                    [(ngModel)]="vm.ui.min"
+                    (dragEnd)="emit({ t: 'FINISH_TEXT_SLIDER' })"
+                    [ngModel]="vm.ui.min"
                     [step]="fontSizeStep"
                     [ngModelOptions]="{ standalone: true }"
                     (ngModelChange)="onFontSizeMinChange($event)"
@@ -102,7 +103,8 @@
                   <input
                     matSliderEndThumb
                     name="fontMax"
-                    [(ngModel)]="vm.ui.max"
+                    (dragEnd)="emit({ t: 'FINISH_TEXT_SLIDER' })"
+                    [ngModel]="vm.ui.max"
                     [step]="fontSizeStep"
                     [ngModelOptions]="{ standalone: true }"
                     (ngModelChange)="onFontSizeMaxChange($event)"
@@ -125,7 +127,8 @@
                 <input
                   matSliderThumb
                   name="lineHeight"
-                  [(ngModel)]="vm.ui.lineHeight"
+                  (dragEnd)="emit({ t: 'FINISH_TEXT_SLIDER' })"
+                  [ngModel]="vm.ui.lineHeight"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="emit({ t: 'APPLY_STYLE', patch: { lineHeight: +$event } })"
                 />

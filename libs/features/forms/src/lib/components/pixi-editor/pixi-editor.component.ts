@@ -1175,6 +1175,7 @@ export class PixiSlideEditorV2Component
   onFontSizeMinChange(value: number | null) {
     const nextMin = this.clampFontSize(value);
     const currentMax = this.clampFontSize(this.store.snapshot((s) => s.ui).max);
+    if (nextMin === this.store.snapshot((s) => s.ui.min)) return;
     const patch: Partial<UiTextStyles> = { min: nextMin };
     if (nextMin > currentMax) {
       patch.max = nextMin;
@@ -1185,6 +1186,7 @@ export class PixiSlideEditorV2Component
   onFontSizeMaxChange(value: number | null) {
     const nextMax = this.clampFontSize(value);
     const currentMin = this.clampFontSize(this.store.snapshot((s) => s.ui).min);
+    if (nextMax === this.store.snapshot((s) => s.ui.max)) return;
     const patch: Partial<UiTextStyles> = { max: nextMax };
     if (nextMax < currentMin) {
       patch.min = nextMax;
@@ -1260,18 +1262,16 @@ export class PixiSlideEditorV2Component
   public async generateSnapshot(options?: {
     resolution?: number;
   }): Promise<Blob | null> {
-    const originalSelectedIds = this.store.snapshot(
-      (state) => state.selectedIds
-    );
+    // Snapshot only the artwork. Changing selection here interrupts active controls.
+    const decorations = this.store.snapshot(state =>
+      state.selectedIds.flatMap(id => {
+        const node = state.nodes[id]?.ref;
+        return node ? [node.frame, node.handlesContainer] : [];
+      })
+    ).filter(item => item.renderable);
 
     try {
-      // Hide selection and handles if anything is selected
-      if (originalSelectedIds.length > 0) {
-        this.bus.emit({ t: 'SELECT', ids: [] });
-        // Wait for the event loop to process UI updates (especially for the HTML overlay)
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      }
-
+      for (const item of decorations) item.renderable = false;
       // Take the snapshot
       const bounds = this.sceneViewport.getSceneBounds();
       if (bounds.width <= 0 || bounds.height <= 0) {
@@ -1279,7 +1279,7 @@ export class PixiSlideEditorV2Component
       }
 
       // Кадр в локальных координатах контейнера world, чтобы избежать смещения превью
-      const canvas = await this.app.renderer.extract.canvas({
+      const canvas = this.app.renderer.extract.canvas({
         target: this.world,
         frame: new Rectangle(0, 0, bounds.width, bounds.height),
         resolution: options?.resolution ?? 0.25,
@@ -1293,10 +1293,7 @@ export class PixiSlideEditorV2Component
 
       return null;
     } finally {
-      // Restore selection state, regardless of whether the snapshot succeeded
-      if (originalSelectedIds.length > 0) {
-        this.bus.emit({ t: 'SELECT', ids: originalSelectedIds });
-      }
+      for (const item of decorations) item.renderable = true;
     }
   }
 

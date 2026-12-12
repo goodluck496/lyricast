@@ -32,6 +32,10 @@ export class TextNode extends NodeBase implements BackgroundHostNode {
     shadowBlur: 0,
   };
 
+  onFontSizeChange?: (size: number) => void;
+  private sliderPreview?: { min: number; max: number; lineHeight: number };
+  private resizeStart?: { width: number; height: number };
+  private lastRenderSignature = '';
   private lastCalculatedFontSize = 32;
   /** Exposes the most recently computed font size for external consumers (e.g., overlays). */
   get currentFontSize(): number {
@@ -79,18 +83,71 @@ export class TextNode extends NodeBase implements BackgroundHostNode {
     this.drawHandles(true);
   }
 
+  previewSlider(min: number, max: number): void {
+    if (this.destroyed || this.resizeStart) return;
+    this.pendingLayout = undefined;
+    const size = this.currentFontSize;
+    const start = this.sliderPreview ??= {
+      min, max,
+      lineHeight: this.textDisplay.style.lineHeight / size || this.style.lineHeight,
+    };
+    // Follow the moving limit when it was constraining the fitted text.
+    const target = size === start.min ? this.style.min :
+      size === start.max ? this.style.max : size;
+    const scale = Math.max(this.style.min, Math.min(target, this.style.max)) / size;
+    const scaleY = scale * this.style.lineHeight / start.lineHeight;
+    this.textDisplay.scale.set(scale, scaleY);
+    this.shadowDisplay.scale.set(scale, scaleY);
+  }
+
+  finishSliderPreview(): void {
+    if (!this.sliderPreview || this.destroyed) return;
+    this.sliderPreview = undefined;
+    this.textDisplay.scale.set(1);
+    this.shadowDisplay.scale.set(1);
+    void this.layout();
+  }
+
+  previewResize(w: number, h: number): void {
+    this.finishSliderPreview();
+    if (this.w === w && this.h === h) return;
+    this.resizeStart ??= { width: this.w, height: this.h };
+    this.pendingLayout = undefined;
+    this.updateBox(w, h);
+    // Keep the existing Pixi textures while dragging. Fit only on release.
+    const inset = 2 * this.padding;
+    const scale = Math.min(
+      (w - inset) / Math.max(1, this.resizeStart.width - inset),
+      (h - inset) / Math.max(1, this.resizeStart.height - inset)
+    );
+    this.textDisplay.scale.set(scale);
+    this.shadowDisplay.scale.set(scale);
+    this.updateTextPosition();
+  }
+
+  finishResize(): void {
+    if (!this.resizeStart || this.destroyed) return;
+    this.resizeStart = undefined;
+    this.textDisplay.scale.set(1);
+    this.shadowDisplay.scale.set(1);
+    this.requestFit();
+  }
+
+  private updateBox(w: number, h: number): void {
+    this.w = w;
+    this.h = h;
+    this.drawFrame();
+    this.redrawBackground();
+    this.backgroundManager.updateBackgroundLayout();
+    this.drawHandles();
+  }
+
   applyBoxSize(w: number, h: number): void {
     const prevW = this.w;
     const prevH = this.h;
 
-    const minSize = this.style.min + this.padding * 2;
-    this.w = Math.max(minSize, w);
-    this.h = Math.max(minSize, h);
-
-    this.drawFrame();
-    this.redrawBackground(); // Ensure solid background is redrawn on resize
-    this.backgroundManager.updateBackgroundLayout(); // Delegate to manager
-    this.drawHandles();
+    const minSize = this.padding * 2 + 1;
+    this.updateBox(Math.max(minSize, w), Math.max(minSize, h));
 
     // Check if this is a restoration call by looking for a special property.
     const restoredFontSize = (this.style as any).actualFontSize;
@@ -121,8 +178,17 @@ export class TextNode extends NodeBase implements BackgroundHostNode {
    */
   applyFixedSize(size: number) {
     this.pendingLayout = undefined;
+    const changed = this.lastCalculatedFontSize !== size;
     this.lastCalculatedFontSize = size;
-    this.lastLayoutSignature = this.createLayoutSignature();
+    if (changed) this.onFontSizeChange?.(size);
+    const renderSignature = this.createRenderSignature();
+    this.lastLayoutSignature = this.createLayoutSignature(renderSignature);
+    // Slider limits affect fitting, but do not change the rendered style.
+    if (
+      this.lastRenderSignature === renderSignature &&
+      this.textDisplay.style.fontSize === size
+    ) return;
+    this.lastRenderSignature = renderSignature;
     this.textDisplay.text = this.textHtml;
 
     this.textDisplay.style = new HTMLTextStyle({
@@ -296,7 +362,7 @@ export class TextNode extends NodeBase implements BackgroundHostNode {
    * If the text overflows, it triggers a full `layout()` pass to find a new, smaller font size.
    */
   private async reflowOrFit() {
-    if (this.destroyed || this.fitScheduled) return;
+    if (this.destroyed || this.fitScheduled || this.resizeStart || this.sliderPreview) return;
     const signature = this.createLayoutSignature();
     if (signature === this.lastLayoutSignature || signature === this.pendingLayout?.signature) return;
 
@@ -344,7 +410,7 @@ export class TextNode extends NodeBase implements BackgroundHostNode {
    * Uses TextFitService.fitBinary to compute an optimal font size, then positions the Pixi Text.
    */
   async layout(): Promise<void> {
-    if (this.destroyed) return;
+    if (this.destroyed || this.resizeStart || this.sliderPreview) return;
 
     const signature = this.createLayoutSignature();
     if (signature === this.lastLayoutSignature) return;
@@ -390,7 +456,11 @@ export class TextNode extends NodeBase implements BackgroundHostNode {
     return task;
   }
 
-  private createLayoutSignature(): string {
+  private createLayoutSignature(renderSignature = this.createRenderSignature()): string {
+    return `${this.style.min}:${this.style.max}:${renderSignature}`;
+  }
+
+  private createRenderSignature(): string {
     return JSON.stringify({
       textHtml: this.textHtml,
       width: this.w,
@@ -401,8 +471,7 @@ export class TextNode extends NodeBase implements BackgroundHostNode {
       align: this.style.align,
       valign: this.style.valign,
       lineHeight: this.style.lineHeight,
-      min: this.style.min,
-      max: this.style.max,
+      editing: this.editingActive,
       color: this.style.color,
       colorHex: this.style.colorHex,
       shadowColor: this.style.shadowColor,

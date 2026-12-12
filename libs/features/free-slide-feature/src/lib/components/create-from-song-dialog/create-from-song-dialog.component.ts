@@ -5,12 +5,14 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
-import { BehaviorSubject, debounceTime, filter, map, of, switchMap, tap } from 'rxjs';
+import { BehaviorSubject, catchError, firstValueFrom, debounceTime, filter, map, of, switchMap, tap } from 'rxjs';
 import { IShortSong, ISong, ISongBookName, Lyric, LyricLine, LyricTypeEnum, PresentationDto, SlideDto, SerializedState } from '@lyri-cast/entities';
 import { ListBoxComponent, IUiLyriItemInList, IUiLyriListItem, AssetStorageService, ListBoxTemplates } from '@lyri-cast/form';
 import { SongsApiService } from '@lyri-cast/data-access-songs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SelectModule } from 'primeng/select';
+import { SongDisplaySettingsService } from '@lyri-cast/song-feature';
+import { TextSlidePreviewHelper } from '../../utils/text-slide-preview.helper';
 
 @Component({
   selector: 'lyri-create-from-song-dialog',
@@ -31,6 +33,7 @@ import { SelectModule } from 'primeng/select';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CreateFromSongDialogComponent {
+  private readonly displaySettings = inject(SongDisplaySettingsService);
   private readonly songsApiService = inject(SongsApiService);
   private readonly assetStorage = inject(AssetStorageService);
   private readonly destroyRef = inject(DestroyRef);
@@ -105,7 +108,7 @@ export class CreateFromSongDialogComponent {
       .subscribe((song) => this.fullSong$.next(song));
   }
 
-  private buildSerializedContentFromHtml(html: string): SerializedState {
+  private buildSerializedContentFromHtml(html: string, bgFillColor: number, bgAssetId?: string): SerializedState {
     // Scene defaults correspond to 16:9
     const sceneW = 1920;
     const sceneH = 1080;
@@ -133,7 +136,8 @@ export class CreateFromSongDialogComponent {
         colorHex: '#ffff00',
       },
       padding: padding,
-      bgFillColor: 0x000000,
+      bgFillColor: bgAssetId ? null : bgFillColor,
+      bgAssetId,
     } as const;
 
     const state: SerializedState = {
@@ -214,12 +218,18 @@ export class CreateFromSongDialogComponent {
       }
     }
 
-    // Generate previews and map to SlideDto
+    const settings = await firstValueFrom(
+      this.displaySettings.restore(song).pipe(catchError(() => of(null)))
+    );
+    const appearance = settings?.appearance;
+    const color = Number.parseInt(appearance?.backgroundColor.slice(1) ?? '000000', 16);
+    const id = appearance?.backgroundAssetId;
+    const background = id ? await this.assetStorage.getAssetBlob(id) : undefined;
     const slides: SlideDto[] = [];
     let idx = 0;
     for (const p of parts) {
-      const content = this.buildSerializedContentFromHtml(p.html);
-      const assetId = await this.generatePreview(p.name, p.html);
+      const content = this.buildSerializedContentFromHtml(p.html, color, background && id ? id : undefined);
+      const assetId = await this.generatePreview(content, background);
       slides.push({
         id: crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2),
         name: p.name,
@@ -255,108 +265,13 @@ export class CreateFromSongDialogComponent {
     return buckets.map((lines) => lines.map((l) => l.text).join('<br />'));
   }
 
-  private async generatePreview(title: string, html: string): Promise<string | undefined> {
-    const width = 1920;
-    const height = 1080;
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return undefined;
+  private async generatePreview(state: SerializedState, background?: Blob): Promise<string | undefined> {
+    const canvas = background
+      ? await TextSlidePreviewHelper.createCanvasWithAssets(state, async () => background)
+      : TextSlidePreviewHelper.createCanvas(state);
+    if (!canvas) return undefined;
 
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, width, height);
-
-    ctx.fillStyle = '#ffff00';
-    ctx.textBaseline = 'alphabetic';
-    const padding = 40;
-    const boxW = width - padding * 2;
-    const boxH = height - padding * 2;
-
-    let fontSize = 120;
-    const min = 24;
-    const lineHeightK = 1.15;
-    const measureWrapped = (size: number) => {
-      ctx.font = `${size}px Segoe UI, Arial, sans-serif`;
-      const words = html.replace(/<br \/>/g, '\n').split(/\s+/);
-      const lines: string[] = [];
-      let line = '';
-      for (const w of words) {
-        if (w.includes('\n')) {
-          const parts = w.split('\n');
-          for (let i = 0; i < parts.length; i++) {
-            const part = parts[i];
-            const test = (line + ' ' + part).trim();
-            if (ctx.measureText(test).width > boxW && line) {
-              lines.push(line);
-              line = part;
-            } else {
-              line = test;
-            }
-            if (i < parts.length - 1) {
-              lines.push(line);
-              line = '';
-            }
-          }
-        } else {
-          const test = (line + ' ' + w).trim();
-          if (ctx.measureText(test).width > boxW && line) {
-            lines.push(line);
-            line = w;
-          } else {
-            line = test;
-          }
-        }
-      }
-      if (line) lines.push(line);
-      return { lines, height: lines.length * size * lineHeightK };
-    };
-
-    while (fontSize >= min) {
-      const m = measureWrapped(fontSize);
-      if (m.height <= boxH) {
-        const startY = padding + (boxH - m.height) / 2 + fontSize; // first baseline
-        ctx.font = `${fontSize}px Segoe UI, Arial, sans-serif`;
-        ctx.textAlign = 'center';
-        let y = startY;
-        for (const ln of m.lines) {
-          ctx.fillText(ln, width / 2, Math.round(y));
-          y += fontSize * lineHeightK;
-        }
-        break;
-      }
-      fontSize -= 4;
-    }
-
-    const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
-    if (!blob) return undefined;
-    return await this.assetStorage.saveAsset(blob, 'image/jpeg', undefined, 'preview');
-  }
-
-  private drawWrappedText(
-    ctx: CanvasRenderingContext2D,
-    text: string,
-    x: number,
-    y: number,
-    maxWidth: number,
-    lineHeight: number
-  ): number {
-    const words = text.split(' ');
-    let line = '';
-
-    for (let n = 0; n < words.length; n++) {
-      const testLine = line + words[n] + ' ';
-      const metrics = ctx.measureText(testLine);
-      const testWidth = metrics.width;
-      if (testWidth > maxWidth && n > 0) {
-        ctx.fillText(line, x, y);
-        line = words[n] + ' ';
-        y += lineHeight;
-      } else {
-        line = testLine;
-      }
-    }
-    ctx.fillText(line, x, y);
-    return y + lineHeight;
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    return blob ? this.assetStorage.saveAsset(blob, 'image/jpeg', undefined, 'preview') : undefined;
   }
 }

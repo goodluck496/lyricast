@@ -42,6 +42,7 @@ import {
   Subject,
   take,
   takeUntil,
+  tap,
   timeout,
   withLatestFrom,
 } from 'rxjs';
@@ -127,21 +128,30 @@ export class FreeSlideComponent implements AfterViewInit {
   changePresentation$ = new Subject<void>();
 
   private initKeyboardControl() {
+    const directions = new Map<string, 'prev' | 'next'>([
+      ['ArrowUp', 'prev'],
+      ['ArrowLeft', 'prev'],
+      ['ArrowDown', 'next'],
+      ['ArrowRight', 'next'],
+    ]);
+
     fromEvent<KeyboardEvent>(window, 'keydown')
       .pipe(
-        debounceTime(100),
         takeUntil(this.changePresentation$),
         takeUntilDestroyed(this.destroyRef),
         filter((event) => {
-          const el = event.target as HTMLElement | null;
-          const tag = (el?.tagName || '').toLowerCase();
-          const isEditable =
-            tag === 'input' ||
-            tag === 'textarea' ||
-            tag === 'select' ||
-            el?.isContentEditable;
-          return !isEditable;
+          const el = event.target;
+          return !(
+            el instanceof HTMLElement &&
+            (el.matches('input, textarea, select') || el.isContentEditable)
+          );
         }),
+        tap((event) => {
+          if (directions.has(event.key)) {
+            event.preventDefault();
+          }
+        }),
+        debounceTime(100),
         withLatestFrom(
           this.store.select(selectFreeSlideCastingStarted),
           this.store.select(selectFreeSlideCastingProcess),
@@ -149,9 +159,8 @@ export class FreeSlideComponent implements AfterViewInit {
         )
       )
       .subscribe(([event, castingStarted, process, navigate]) => {
-        if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
-          event.preventDefault();
-          const dir = event.key === 'ArrowDown' ? 'next' : 'prev';
+        const dir = directions.get(event.key);
+        if (dir) {
           this.onNavigateByKeyboard(dir, {
             castingStarted,
             process,

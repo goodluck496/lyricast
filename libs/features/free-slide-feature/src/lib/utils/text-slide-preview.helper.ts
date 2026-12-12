@@ -8,7 +8,6 @@ type PreviewCanvasOptions = {
   width?: number;
   height?: number;
   jpegQuality?: number;
-  normalizeLargeSceneFont?: boolean;
 };
 
 type PreviewAssetLoader = (assetId: string) => Promise<Blob | undefined>;
@@ -96,6 +95,9 @@ export class TextSlidePreviewHelper {
       if (node.type === 'image') {
         await this.renderImageNode(previewContext, node, loadAsset);
       } else if (node.type === 'text') {
+        if (node.bgAssetId) {
+          await this.renderImageNode(previewContext, { ...node, assetId: node.bgAssetId }, loadAsset, true);
+        }
         this.renderTextNode(previewContext, node);
       }
     }
@@ -117,10 +119,8 @@ export class TextSlidePreviewHelper {
   ): {
     canvas: HTMLCanvasElement;
     ctx: CanvasRenderingContext2D;
-    sceneWidth: number;
     scaleX: number;
     scaleY: number;
-    fontScale: number;
   } | undefined {
     const sceneWidth = state.sceneBounds?.width ?? this.normalizedSceneWidth;
     const sceneHeight = state.sceneBounds?.height ?? 432;
@@ -135,19 +135,11 @@ export class TextSlidePreviewHelper {
 
     const scaleX = canvas.width / sceneWidth;
     const scaleY = canvas.height / sceneHeight;
-    const scale = Math.min(scaleX, scaleY);
-    const fontScale =
-      options.normalizeLargeSceneFont && sceneWidth > 1000
-        ? canvas.width / this.normalizedSceneWidth
-        : scale;
-
     return {
       canvas,
       ctx,
-      sceneWidth,
       scaleX,
       scaleY,
-      fontScale,
     };
   }
 
@@ -165,7 +157,6 @@ export class TextSlidePreviewHelper {
       ctx: CanvasRenderingContext2D;
       scaleX: number;
       scaleY: number;
-      fontScale: number;
     },
     textNode: SerializedTextNode
   ): void {
@@ -176,20 +167,37 @@ export class TextSlidePreviewHelper {
     const y = textNode.y * previewContext.scaleY;
     const width = textNode.width * previewContext.scaleX;
     const height = textNode.height * previewContext.scaleY;
-    const fontSize =
-      (textNode.actualFontSize ?? this.readStyleNumber(textNode, 'max') ?? 68) *
-      previewContext.fontScale;
-    const lineHeight =
-      fontSize * (this.readStyleNumber(textNode, 'lineHeight') ?? 1.15);
+    const lineFactor = this.readStyleNumber(textNode, 'lineHeight') ?? 1.15;
+    const text = this.htmlToText(textNode.textHtml);
+    const family = this.readStyleString(textNode, 'font');
+    let fontSize = (textNode.actualFontSize ?? this.readStyleNumber(textNode, 'max') ?? 68) * scale;
+    if (textNode.actualFontSize == null) {
+      // Imported lyrics have no measured size until the editor opens them.
+      const paragraphs = text.split('\n');
+      const referenceSize = 100;
+      ctx.font = this.toCanvasFont(referenceSize, family);
+      const longest = paragraphs.reduce(
+        (w, line) => Math.max(w, ctx.measureText(line).width), 1
+      );
+      // Leave the editor's fit margin for rounding when Canvas wraps lines.
+      const margin = 8 * scale;
+      fontSize = Math.min(
+        fontSize,
+        (width - 2 * padding - margin) * referenceSize / longest,
+        (height - 2 * padding - margin) / (paragraphs.length * lineFactor)
+      );
+      fontSize = Math.max((this.readStyleNumber(textNode, 'min') ?? 1) * scale, fontSize);
+    }
+    const lineHeight = fontSize * lineFactor;
     const lines = this.wrapText(
       ctx,
-      this.htmlToText(textNode.textHtml),
+      text,
       Math.max(4, width - padding * 2),
       fontSize,
-      this.readStyleString(textNode, 'font')
+      family
     );
 
-    if (typeof textNode.bgFillColor === 'number') {
+    if (!textNode.bgAssetId && typeof textNode.bgFillColor === 'number') {
       ctx.fillStyle = this.toCanvasColor(textNode.bgFillColor);
       ctx.fillRect(x, y, width, height);
     }
@@ -239,8 +247,9 @@ export class TextSlidePreviewHelper {
       scaleX: number;
       scaleY: number;
     },
-    imageNode: SerializedImageNode,
-    loadAsset: PreviewAssetLoader
+    imageNode: Pick<SerializedImageNode, 'x' | 'y' | 'width' | 'height' | 'assetId'>,
+    loadAsset: PreviewAssetLoader,
+    cover = false
   ): Promise<void> {
     if (!imageNode.assetId) {
       return;
@@ -251,8 +260,20 @@ export class TextSlidePreviewHelper {
       return;
     }
 
-    const bitmap = await createImageBitmap(blob);
+    const bitmap = await createImageBitmap(blob).catch(() => undefined);
+    if (!bitmap) return;
     try {
+      if (cover) {
+        const w = imageNode.width * previewContext.scaleX;
+        const h = imageNode.height * previewContext.scaleY;
+        const ratio = Math.max(w / bitmap.width, h / bitmap.height);
+        if (ratio <= 0) return;
+        previewContext.ctx.drawImage(bitmap,
+          (bitmap.width - w / ratio) / 2, (bitmap.height - h / ratio) / 2,
+          w / ratio, h / ratio, imageNode.x * previewContext.scaleX,
+          imageNode.y * previewContext.scaleY, w, h);
+        return;
+      }
       previewContext.ctx.drawImage(
         bitmap,
         imageNode.x * previewContext.scaleX,

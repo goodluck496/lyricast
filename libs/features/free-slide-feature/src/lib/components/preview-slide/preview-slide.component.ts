@@ -38,8 +38,7 @@ export class PreviewSlideComponent implements OnChanges {
       || change.previousValue.previewAssetId !== this.slide().previewAssetId)) {
       const renderVersion = ++this.renderVersion;
       const contentPreviewUrl = TextSlidePreviewHelper.dataUrlFromContent(
-        this.slide().content,
-        { normalizeLargeSceneFont: true }
+        this.slide().content
       );
       if (contentPreviewUrl) {
         this.previewUrl$.next(

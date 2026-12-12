@@ -57,6 +57,7 @@ export type EditorCommand =
   | { t: 'RESIZE'; id: string; w: number; h: number }  // Изменить размер узла
 
   // Команды стилизации
+  | { t: 'FINISH_TEXT_SLIDER' }
   | { t: 'APPLY_STYLE'; patch: Partial<UiTextStyles> }  // Применить стили к выделенным узлам
 
   // Команды фона для фигур

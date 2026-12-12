@@ -138,14 +138,31 @@ export class TextFitService {
       },
     });
     // HTMLText bounds are measured synchronously, including off stage.
+    const measurements = new Map<number, boolean>();
     const fitsAt = (fontSize: number): boolean => {
+      const cached = measurements.get(fontSize);
+      if (cached !== undefined) return cached;
       probe.style.fontSize = fontSize;
       probe.style.lineHeight = fontSize * lineHeight;
       const { width, height } = probe.getLocalBounds();
-      return width <= innerW - fitMargin && height <= innerH - fitMargin;
+      const fits = width <= innerW - fitMargin && height <= innerH - fitMargin;
+      measurements.set(fontSize, fits);
+      return fits;
     };
 
     try {
+      // A small resize usually leaves the previous step optimal.
+      // Check its upper neighbour before searching the entire range.
+      if (
+        hint !== undefined &&
+        hint >= min &&
+        hint < max &&
+        Number.isInteger((hint - min) / step) &&
+        fitsAt(hint) &&
+        !fitsAt(Math.min(max, hint + step))
+      ) {
+        return hint;
+      }
       let best = max;
       if (!fitsAt(max)) {
         let low = 0;

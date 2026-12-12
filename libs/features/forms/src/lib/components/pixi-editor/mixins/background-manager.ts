@@ -122,15 +122,7 @@ export class NodeBackgroundManager {
       this.updateBackgroundLayout();
       this.redrawHostBackground?.(); // Ask host to redraw its solid background (to clear it)
 
-      // Now that the new background is successfully set, delete the old asset.
-      if (oldAssetId && oldAssetId !== assetIdToLoad) {
-        try {
-          await this.assetStorage.deleteAsset(oldAssetId);
-        } catch (e) {
-          console.warn(`[NodeBackgroundManager] Failed to delete old asset ${oldAssetId}`, e);
-        }
-      }
-
+      // Only detach the reference. Songs, other slides and undo history can share the asset.
     } catch (e) {
       console.warn('Failed to set background:', e);
       // If loading the new texture fails, we do not change bgAssetId, so the old one remains.

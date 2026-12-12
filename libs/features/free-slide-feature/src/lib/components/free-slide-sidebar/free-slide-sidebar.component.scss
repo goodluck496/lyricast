@@ -26,6 +26,21 @@
 }
 
 .free-slide-sidebar {
+  p-tablist {
+    flex-shrink: 0;
+  }
+
+  p-tab {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+  }
+
+  &__transitions {
+    flex: 1;
+    min-height: 0;
+  }
+
   &__tabs,
   &__tabpanels {
     display: flex;

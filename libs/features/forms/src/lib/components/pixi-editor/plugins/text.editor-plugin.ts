@@ -1,12 +1,12 @@
 import { Injectable } from '@angular/core';
 import { EditorContext, EditorPlugin,  } from '../core';
-import { filter, takeUntil } from 'rxjs/operators';
+import { filter, switchMap, takeUntil } from 'rxjs/operators';
 import { EditorCommand } from '../services/command-bus.service';
 import {
   AddNodeCommand,
   ChangeBackgroundCommand,
 } from '../services/history-commands';
-import { Subject } from 'rxjs';
+import { of, Subject, timer } from 'rxjs';
 import { FederatedPointerEvent } from 'pixi.js';
 import { TextFitService } from '../services/text-fit.service';
 import { DragResizeService } from '../services/drag-resize.service';
@@ -64,11 +64,12 @@ export class TextPlugin implements EditorPlugin {
       // Теперь вызываем applyBoxSize, который использует actualFontSize, если он есть
       const hasFixedFontSize =
         typeof textNode.style.actualFontSize === 'number';
-      if (hasFixedFontSize) {
-        const fontSize = Math.max(1, textNode.style.actualFontSize ?? 1);
-        textNode.style.min = fontSize;
-        textNode.style.max = fontSize;
-      }
+      // A saved measurement initializes the display without locking the slider range.
+      textNode.onFontSizeChange = (actualFontSize) => {
+        if (textNode.selected && ctx.store.snapshot(s => s.selectedIds[0]) === textNode.id) {
+          ctx.store.setUI({ actualFontSize });
+        }
+      };
 
       textNode.applyBoxSize(
         addText.options?.width ?? sceneBounds.width,
@@ -120,6 +121,21 @@ export class TextPlugin implements EditorPlugin {
         .subscribe(() => ctx.overlay.attachHtmlEditor(textNode));
     });
 
+    // Keep only the latest slider state. Release flushes the pending fit immediately.
+    const pendingFits = new Set<TextNode>();
+    const sliderUpdates = new Subject<'move' | 'release'>();
+    sliderUpdates.pipe(
+      switchMap(event => event === 'release' ? of(0) : timer(50)),
+      takeUntil(this.destroy$)
+    ).subscribe(() => {
+      for (const node of pendingFits) node.finishSliderPreview();
+      pendingFits.clear();
+    });
+    ctx.bus.commands$.pipe(
+      filter(command => command.t === 'FINISH_TEXT_SLIDER'),
+      takeUntil(this.destroy$)
+    ).subscribe(() => sliderUpdates.next('release'));
+
     // APPLY_STYLE to selected nodes (Text/Brush/Shapes; supports groups)
     ctx.bus.commands$.pipe(filter((command) => command.t === 'APPLY_STYLE'), takeUntil(this.destroy$)).subscribe((cmd) => {
       const patch = (cmd as Extract<EditorCommand, { t: 'APPLY_STYLE' }>).patch;
@@ -128,6 +144,8 @@ export class TextPlugin implements EditorPlugin {
 
       const applyPatchToNode = (node: NodeBase) => {
         if (node instanceof TextNode) {
+          const previousMin = node.style.min;
+          const previousMax = node.style.max;
           let requiresRefit = false;
           if (patch.font) {
             node.style.font = patch.font;
@@ -177,12 +195,14 @@ export class TextPlugin implements EditorPlugin {
           if (typeof patch.shadowBlur === 'number') {
             node.style.shadowBlur = Math.max(0, patch.shadowBlur);
           }
-          if (requiresRefit) {
+          if (requiresRefit && (patch.min != null || patch.max != null || patch.lineHeight != null)) {
+            node.previewSlider(previousMin, previousMax);
+            pendingFits.add(node);
+          } else if (requiresRefit) {
             node.requestFit();
           } else {
             node.applyFixedSize(node.currentFontSize);
           }
-          node.drawHandles();
         } else if (node instanceof BrushNode) {
           const brushColor = patch.colorHex ? ctx.utils.colorToNumber(patch.colorHex) : node.stroke;
           const strokeWidth = typeof patch.strokeWidth === 'number' ? patch.strokeWidth : node.strokeWidth;
@@ -206,6 +226,7 @@ export class TextPlugin implements EditorPlugin {
         if (state?.ref) applyPatchToNode(state.ref as NodeBase);
       }
       ctx.store.setUI(patch);
+      if (pendingFits.size) sliderUpdates.next('move');
     });
 
     // Text background commands

@@ -1,6 +1,7 @@
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   effect,
   inject,
   OnInit,
@@ -41,7 +42,7 @@ import {
 } from '@lyri-cast/common-browser';
 import { SnowfallManager } from '../services/common/snowfall.service';
 import { SplashScreenComponent } from './components/splash-screen/splash-screen.component';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AuthOverlayComponent } from './auth/auth-overlay.component';
 import { TourPrimeNgModule } from 'ngx-ui-tour-primeng';
 
@@ -73,6 +74,7 @@ export class AppComponent implements OnInit {
   cdr = inject(ChangeDetectorRef);
   route = inject(ActivatedRoute);
   router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly icons = inject(IconsService);
   private readonly confirmation = inject(ConfirmationService);
@@ -142,6 +144,21 @@ export class AppComponent implements OnInit {
       }
     }, 8000);
 
+    if (this.router.url && this.router.url !== '/') {
+      this.snowfall.updateRoute(this.router.url);
+    }
+
+    this.router.events
+      .pipe(
+        filter(
+          (event): event is NavigationEnd => event instanceof NavigationEnd
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((event: NavigationEnd) => {
+        this.snowfall.updateRoute(event.urlAfterRedirects);
+      });
+
     this.router.events
       .pipe(
         filter(
@@ -170,7 +187,7 @@ export class AppComponent implements OnInit {
       .loadAndApplyAppearance()
       .then((settings) => {
         if (settings && typeof settings.snowEnabled === 'boolean') {
-          this.snowfall.setEnabled(settings.snowEnabled);
+          this.snowfall.applyInitialEnabled(settings.snowEnabled);
         }
 
         if (

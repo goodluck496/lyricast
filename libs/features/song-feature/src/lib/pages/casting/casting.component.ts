@@ -94,13 +94,7 @@ export class CastingComponent implements OnInit, AfterViewInit, OnDestroy {
       this.showingContent.set(!value);
       this.displayAppearance.set(!value ? this.appearance() : DEFAULT_CASTING_APPEARANCE);
 
-      if (value) {
-        // Кастинг на паузе или завершён — убираем снежинки
-        this.snowfall.stop();
-      } else {
-        // Кастинг активен — включаем снежинки (если пользователь их разрешил в настройках)
-        this.snowfall.ensureRunning();
-      }
+      this.snowfall.setCastingPaused(value);
 
       this.clearHideContentTimeout();
       this.hideContentTimeoutId = setTimeout(() => {
@@ -163,6 +157,7 @@ export class CastingComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.snowfall.setCastingPaused(false);
     this.clearHideContentTimeout();
     this.deckRef?.destroy();
   }

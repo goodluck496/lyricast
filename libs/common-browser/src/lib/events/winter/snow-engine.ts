@@ -1,242 +1,406 @@
-import { fromEvent, interval, merge, Subscription, timer } from 'rxjs';
-import { distinctUntilChanged, map } from 'rxjs/operators';
+import { SnowFlake, SnowMotionModel } from './snow-motion';
 
 export interface SnowfallEngineOptions {
   flakeCount: number;
-  showDurationMs: number;
-  periodMs: number;
+  /** @deprecated Не используется в непрерывной canvas-модели, сохранён для обратной совместимости */
+  showDurationMs?: number;
+  /** @deprecated Не используется в непрерывной canvas-модели, сохранён для обратной совместимости */
+  periodMs?: number;
   flakeColor: string;
+  sizeScale?: number;
   shouldDisable?: () => boolean;
+  random?: () => number;
 }
 
 export interface SnowfallEngineController {
   stop(): void;
   resume(): void;
   isRunning(): boolean;
+  setScale(scale: number): void;
   destroy(): void;
 }
 
+interface PointerSample {
+  x: number;
+  y: number;
+  timeMs: number;
+}
+
+const CONTAINER_ID = 'vkb-snowfall-container';
+const STYLE_ID = 'vkb-snowfall-style';
+const MAX_DPR = 2;
+
+function createNoopController(): SnowfallEngineController {
+  return {
+    stop: () => undefined,
+    resume: () => undefined,
+    isRunning: () => false,
+    setScale: () => undefined,
+    destroy: () => undefined,
+  };
+}
+
 /**
- * Класс-движок для анимации снега на странице.
- * Использует RxJS для таймеров и подписок.
+ * Canvas-движок снегопада на базе requestAnimationFrame и чистой модели SnowMotionModel.
  */
 export class SnowfallEngine implements SnowfallEngineController {
   private static instance: SnowfallEngine | null = null;
 
-  static setup(options: Partial<SnowfallEngineOptions> = {}): SnowfallEngineController {
+  static setup(
+    options: Partial<SnowfallEngineOptions> = {},
+  ): SnowfallEngineController {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
-      return {
-        stop: () => {},
-        resume: () => {},
-        isRunning: () => false,
-        destroy: () => {},
-      };
+      return createNoopController();
     }
 
     if (SnowfallEngine.instance) {
+      if (options.sizeScale !== undefined) {
+        SnowfallEngine.instance.setScale(options.sizeScale);
+      }
       return SnowfallEngine.instance;
     }
 
-    const {
-      flakeCount = 60,
-      showDurationMs = 20_000,
-      periodMs = 5 * 60_000,
-      flakeColor = '#ffffff',
-      shouldDisable,
-    } = options;
+    const flakeCount = options.flakeCount ?? 60;
+    const flakeColor = options.flakeColor ?? '#ffffff';
+    const sizeScale = options.sizeScale ?? 1;
 
-    const containerId = 'vkb-snowfall-container';
-    const styleId = 'vkb-snowfall-style';
-
-    const container = SnowfallEngine.ensureContainer(containerId);
+    const { container, created } = SnowfallEngine.ensureContainer(CONTAINER_ID);
     if (!container) {
-      return {
-        stop: () => {},
-        resume: () => {},
-        isRunning: () => false,
-        destroy: () => {},
-      };
+      return createNoopController();
     }
 
-    SnowfallEngine.ensureStyles(styleId);
-    container.style.setProperty('--flake-color', flakeColor);
+    const canvas = SnowfallEngine.ensureCanvas(container);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      if (created && container.parentElement) {
+        container.parentElement.removeChild(container);
+      }
+      return createNoopController();
+    }
 
-    const engine = new SnowfallEngine(container, {
+    SnowfallEngine.ensureStyles(STYLE_ID);
+
+    const engine = new SnowfallEngine(container, canvas, ctx, {
       flakeCount,
-      showDurationMs,
-      periodMs,
+      showDurationMs: options.showDurationMs,
+      periodMs: options.periodMs,
       flakeColor,
-      shouldDisable,
+      sizeScale,
+      shouldDisable: options.shouldDisable,
+      random: options.random,
     });
 
     SnowfallEngine.instance = engine;
     return engine;
   }
 
-  private running = false;
+  private readonly model: SnowMotionModel;
+  private wantRunning = false;
+  private rafId: number | null = null;
+  private lastFrameTimeMs: number | null = null;
+  private lastPointer: PointerSample | null = null;
+  private viewportWidth = 0;
+  private viewportHeight = 0;
+  private needsInitialSeed = false;
 
-  private thinningSub?: Subscription;
-  private showEndSub?: Subscription;
-  private nextSessionSub?: Subscription;
-  private routeSub?: Subscription;
+  private readonly handlePointerMove = (event: MouseEvent): void => {
+    if (!this.wantRunning || document.hidden) {
+      return;
+    }
+
+    const nowMs = performance.now();
+    const x = event.clientX;
+    const y = event.clientY;
+
+    if (this.lastPointer) {
+      const dtSec = Math.max((nowMs - this.lastPointer.timeMs) / 1000, 1 / 240);
+      this.model.applyCursorSegment(
+        this.lastPointer.x,
+        this.lastPointer.y,
+        x,
+        y,
+        dtSec,
+      );
+    }
+
+    this.lastPointer = { x, y, timeMs: nowMs };
+  };
+
+  private readonly handleBlur = (): void => {
+    this.lastPointer = null;
+  };
+
+  private readonly handleResize = (): void => {
+    this.syncViewportAndCanvas();
+
+    if (
+      this.wantRunning &&
+      this.needsInitialSeed &&
+      this.viewportWidth > 0 &&
+      this.viewportHeight > 0
+    ) {
+      this.model.seedInitialFlakes();
+      this.needsInitialSeed = false;
+    }
+  };
+
+  private readonly handleVisibilityChange = (): void => {
+    if (document.hidden) {
+      this.cancelAnimationLoop();
+      this.lastPointer = null;
+      return;
+    }
+
+    if (this.wantRunning && !this.options.shouldDisable?.()) {
+      this.ensureAnimationLoop();
+    }
+  };
+
+  private readonly handleFrame = (timestampMs: number): void => {
+    this.rafId = null;
+
+    if (!this.wantRunning || document.hidden) {
+      return;
+    }
+
+    if (this.options.shouldDisable?.()) {
+      this.stop();
+      return;
+    }
+
+    const dtSec =
+      this.lastFrameTimeMs === null
+        ? 1 / 60
+        : Math.max(0, (timestampMs - this.lastFrameTimeMs) / 1000);
+    this.lastFrameTimeMs = timestampMs;
+
+    if (this.viewportWidth > 0 && this.viewportHeight > 0) {
+      this.model.step(dtSec);
+      this.render();
+    }
+
+    this.ensureAnimationLoop();
+  };
 
   private constructor(
     private readonly container: HTMLDivElement,
+    private readonly canvas: HTMLCanvasElement,
+    private readonly ctx: CanvasRenderingContext2D,
     private readonly options: SnowfallEngineOptions,
   ) {
-    this.setupRouteListener();
-    this.startSession();
+    this.model = new SnowMotionModel({
+      flakeCount: options.flakeCount,
+      sizeScale: options.sizeScale,
+      random: options.random,
+    });
+
+    this.syncViewportAndCanvas();
+    this.attachListeners();
+    this.resume();
   }
 
   stop(): void {
-    this.running = false;
-    this.thinningSub?.unsubscribe();
-    this.showEndSub?.unsubscribe();
-    this.nextSessionSub?.unsubscribe();
+    this.wantRunning = false;
+    this.cancelAnimationLoop();
+    this.lastPointer = null;
+    this.clearCanvas();
     this.container.classList.remove('snow--active');
   }
 
   resume(): void {
-    if (!this.running) {
-      this.startSession();
+    if (this.options.shouldDisable?.()) {
+      return;
+    }
+
+    this.wantRunning = true;
+    this.container.classList.add('snow--active');
+
+    if (this.model.getFlakes().length === 0) {
+      if (this.viewportWidth > 0 && this.viewportHeight > 0) {
+        this.model.seedInitialFlakes();
+        this.needsInitialSeed = false;
+      } else {
+        this.needsInitialSeed = true;
+      }
+    }
+
+    if (!document.hidden) {
+      this.ensureAnimationLoop();
     }
   }
 
   isRunning(): boolean {
-    return this.running;
+    return this.wantRunning;
+  }
+
+  setScale(scale: number): void {
+    this.model.setScale(scale);
   }
 
   destroy(): void {
     this.stop();
-    this.routeSub?.unsubscribe();
+    this.detachListeners();
+    this.model.clear();
+
     if (this.container.parentElement) {
       this.container.parentElement.removeChild(this.container);
     }
+
     SnowfallEngine.instance = null;
   }
 
-  // --- Приватные методы ---
+  private attachListeners(): void {
+    window.addEventListener('pointermove', this.handlePointerMove, {
+      passive: true,
+    });
+    window.addEventListener('blur', this.handleBlur);
+    window.addEventListener('resize', this.handleResize, { passive: true });
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+  }
 
-  private startSession(): void {
-    if (this.options.shouldDisable && this.options.shouldDisable()) {
+  private detachListeners(): void {
+    window.removeEventListener('pointermove', this.handlePointerMove);
+    window.removeEventListener('blur', this.handleBlur);
+    window.removeEventListener('resize', this.handleResize);
+    document.removeEventListener(
+      'visibilitychange',
+      this.handleVisibilityChange,
+    );
+  }
+
+  private syncViewportAndCanvas(): void {
+    const width = Math.max(0, window.innerWidth || 0);
+    const height = Math.max(0, window.innerHeight || 0);
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+
+    this.viewportWidth = width;
+    this.viewportHeight = height;
+
+    this.canvas.width = Math.round(width * dpr);
+    this.canvas.height = Math.round(height * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    this.model.setViewport(width, height);
+  }
+
+  private ensureAnimationLoop(): void {
+    if (this.rafId !== null || !this.wantRunning || document.hidden) {
+      return;
+    }
+    this.rafId = window.requestAnimationFrame(this.handleFrame);
+  }
+
+  private cancelAnimationLoop(): void {
+    if (this.rafId !== null) {
+      window.cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.lastFrameTimeMs = null;
+  }
+
+  private clearCanvas(): void {
+    if (this.viewportWidth > 0 && this.viewportHeight > 0) {
+      this.ctx.clearRect(0, 0, this.viewportWidth, this.viewportHeight);
+    }
+  }
+
+  private render(): void {
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.viewportWidth, this.viewportHeight);
+
+    const color = this.options.flakeColor;
+    const flakes = this.model.getFlakes();
+
+    for (const flake of flakes) {
+      if (flake.opacity <= 0.005) {
+        continue;
+      }
+      this.drawFlake(ctx, flake, color);
+    }
+  }
+
+  private drawFlake(
+    ctx: CanvasRenderingContext2D,
+    flake: SnowFlake,
+    color: string,
+  ): void {
+    const radius = flake.size * 0.5;
+
+    ctx.save();
+    ctx.globalAlpha = flake.opacity;
+    ctx.translate(flake.x, flake.y);
+    ctx.rotate(flake.rotation);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+
+    if (flake.softness > 0) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = flake.softness * Math.max(1.5, radius * 0.8);
+    }
+
+    if (flake.shape === 'soft') {
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Геометрическая 6-лучевая снежинка без системных эмодзи-глифов
+      ctx.lineWidth = Math.max(0.75, radius * 0.22);
+      ctx.lineCap = 'round';
+
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const angle = (i * Math.PI) / 3;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(cosA * radius, sinA * radius);
+
+        if (flake.shape === 'star' && radius >= 2.8) {
+          const branchStart = radius * 0.58;
+          const branchLen = radius * 0.34;
+          const bx = cosA * branchStart;
+          const by = sinA * branchStart;
+
+          ctx.moveTo(bx, by);
+          ctx.lineTo(
+            bx + Math.cos(angle + 0.55) * branchLen,
+            by + Math.sin(angle + 0.55) * branchLen,
+          );
+          ctx.moveTo(bx, by);
+          ctx.lineTo(
+            bx + Math.cos(angle - 0.55) * branchLen,
+            by + Math.sin(angle - 0.55) * branchLen,
+          );
+        }
+      }
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(0.6, radius * 0.28), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  private static ensureStyles(styleId: string): void {
+    const existing = document.getElementById(styleId);
+    if (existing instanceof HTMLStyleElement) {
       return;
     }
 
-    if (this.running) return;
-    this.running = true;
-
-    // Перед каждым новым сеансом пересоздаём снежинки, чтобы CSS-анимации перезапустились.
-    this.container.innerHTML = '';
-    SnowfallEngine.createFlakes(this.container, this.options.flakeCount);
-
-    this.container.classList.add('snow--active');
-
-    const startTime = performance.now();
-    const THIN_INTERVAL_MS = 200;
-
-    this.thinningSub?.unsubscribe();
-    this.thinningSub = interval(THIN_INTERVAL_MS).subscribe(() => {
-      const elapsed = performance.now() - startTime;
-      const progress = Math.min(1, elapsed / this.options.showDurationMs);
-
-      if (progress >= 1) {
-        this.beginSettleAndStop(startTime);
-        this.thinningSub?.unsubscribe();
-        return;
-      }
-
-      // Пока для класса оставляем простую версию: показываем все снежинки сразу
-      const flakes = this.container.querySelectorAll<HTMLElement>('.snow__flake');
-      flakes.forEach(f => f.classList.remove('snow__flake--hidden'));
-    });
-
-    this.showEndSub?.unsubscribe();
-    this.showEndSub = timer(this.options.showDurationMs).subscribe(() => {
-      if (this.running) {
-        this.beginSettleAndStop(startTime);
-      }
-    });
-  }
-
-  private beginSettleAndStop(sessionStartTimeMs: number): void {
-    if (!this.running) return;
-
-    this.running = false;
-    this.thinningSub?.unsubscribe();
-    this.showEndSub?.unsubscribe();
-
-    const flakes = Array.from(this.container.querySelectorAll<HTMLElement>('.snow__flake'));
-
-    // Оцениваем максимальное время жизни снежинок (delay + duration)
-    const now = performance.now();
-    const elapsedSec = (now - sessionStartTimeMs) / 1000;
-    let maxRemainingSec = 0;
-
-    flakes.forEach(flake => {
-      const duration = parseFloat(flake.style.getPropertyValue('--duration') || '15');
-      const delay = parseFloat(flake.style.getPropertyValue('--delay') || '0');
-      const total = delay + duration;
-      const remaining = total - elapsedSec;
-      if (remaining > maxRemainingSec) {
-        maxRemainingSec = remaining;
-      }
-    });
-
-    const bufferMs = 400;
-    const waitMs = maxRemainingSec > 0 ? maxRemainingSec * 1000 + bufferMs : bufferMs;
-
-    this.nextSessionSub?.unsubscribe();
-    this.nextSessionSub = timer(waitMs).subscribe(() => {
-      this.container.classList.remove('snow--active');
-      // Планируем следующую сессию через period
-      this.nextSessionSub?.unsubscribe();
-      this.nextSessionSub = timer(this.options.periodMs).subscribe(() => this.startSession());
-    });
-  }
-
-  private setupRouteListener(): void {
-    if (!this.options.shouldDisable) return;
-
-    const url$ = merge(
-      interval(500),
-      fromEvent(window, 'popstate'),
-      fromEvent(window, 'hashchange'),
-    ).pipe(
-      map(() => window.location.href),
-      distinctUntilChanged(),
-    );
-
-    this.routeSub?.unsubscribe();
-    this.routeSub = url$.subscribe(() => {
-      const disabled = this.options.shouldDisable?.() ?? false;
-      if (disabled && this.isRunning()) {
-        this.stop();
-      } else if (!disabled && !this.isRunning()) {
-        this.resume();
-      }
-    });
-  }
-
-  // --- Статические утилиты (локальные копии, чтобы не трогать исходный файл) ---
-
-  private static ensureStyles(styleId: string): void {
-    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
-    if (styleEl) return;
-
-    styleEl = document.createElement('style');
+    const styleEl = document.createElement('style');
     styleEl.id = styleId;
     styleEl.type = 'text/css';
-    // Здесь можно переиспользовать тот же CSS, что и в snow.ts, либо упростить
     styleEl.textContent = `
   .snow {
     position: fixed;
     inset: 0;
     pointer-events: none;
     overflow: hidden;
-    z-index: 2147483647; /* поверх всего */
+    z-index: 2147483647;
     opacity: 0;
-    transition: opacity 0.4s ease;
-    /* Создаём новый stacking context для изоляции от скролла */
+    transition: opacity 0.35s ease;
     transform: translateZ(0);
     backface-visibility: hidden;
   }
@@ -245,158 +409,46 @@ export class SnowfallEngine implements SnowfallEngineController {
     opacity: 1;
   }
 
-  .snow__flake {
-    position: absolute;
-    top: -10vh;
-    left: 0;
-
-    /* Вертикальное падение: один раз, затем остаётся в финальном состоянии */
-    animation: snow-fall var(--duration, 10s) linear forwards;
-    animation-delay: var(--delay, 0s);
-    will-change: transform, opacity;
-
-    /* плавное появление/исчезновение при редении */
-    transition: opacity 0.3s ease-out;
-  }
-
-  /* Плавное исчезновение по достижении 80% высоты экрана в фазе оседания */
-  .snow__flake--fading {
-    opacity: 0;
-  }
-
-  /* Внутренний элемент для горизонтального покачивания */
-  .snow__flake-inner {
-    color: var(--flake-color, #ffffff);
-    font-size: var(--size, 18px);
-    text-shadow: 0 0 4px rgba(0, 0, 0, 0.25);
-
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-
-    /* Комбинированная анимация: покачивание + вращение */
-    animation: snow-sway-rotate var(--sway-duration, 4s) ease-in-out infinite;
-    animation-delay: var(--sway-delay, 0s);
-    will-change: transform;
-  }
-
-  /* "Спрятанные" снежинки – редим поток без дёрганья */
-  .snow__flake--hidden {
-    opacity: 0;
-  }
-
-  /* Жизненный цикл снежинки:
-     1) Старт чуть выше экрана (-5vh), невидима
-     2) Появляется и летит от 0vh до ~80vh, остаётся видимой
-     3) Между 80% и 100% пути плавно исчезает, к 100vh opacity = 0 */
-  @keyframes snow-fall {
-    0% {
-      transform: translateY(calc(-5vh + var(--y-jitter, 0vh)));
-      opacity: 0;
-    }
-    5% {
-      opacity: 0.9;
-    }
-    80% {
-      transform: translateY(calc(80vh + var(--y-jitter, 0vh)));
-      opacity: 0.9;
-    }
-    100% {
-      transform: translateY(calc(110vh + var(--y-jitter, 0vh)));
-      opacity: 0;
-    }
-  }
-
-  /* Комбинированная анимация: покачивание + вращение */
-  @keyframes snow-sway-rotate {
-    0% {
-      transform: translateX(0) rotate(0deg);
-    }
-    25% {
-      transform: translateX(var(--x1, 50px)) rotate(var(--r1, 90deg));
-    }
-    50% {
-      transform: translateX(0) rotate(var(--r2, 180deg));
-    }
-    75% {
-      transform: translateX(var(--x2, -50px)) rotate(var(--r3, 270deg));
-    }
-    100% {
-      transform: translateX(0) rotate(var(--r4, 360deg));
-    }
+  .snow__canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
   }
 `;
     document.head.appendChild(styleEl);
   }
 
-  private static ensureContainer(containerId: string): HTMLDivElement | null {
-    let container = document.getElementById(containerId) as HTMLDivElement | null;
-    if (container) return container;
+  private static ensureContainer(containerId: string): {
+    container: HTMLDivElement | null;
+    created: boolean;
+  } {
+    const existing = document.getElementById(containerId);
+    if (existing instanceof HTMLDivElement) {
+      return { container: existing, created: false };
+    }
 
     const body = document.body;
-    if (!body) return null;
+    if (!body) {
+      return { container: null, created: false };
+    }
 
-    container = document.createElement('div');
+    const container = document.createElement('div');
     container.id = containerId;
     container.className = 'snow';
     body.appendChild(container);
-    return container;
+    return { container, created: true };
   }
 
-  private static createFlakes(container: HTMLDivElement, count: number): void {
-    // В этой версии класса создаём структуру снежинок аналогично реализации в snow.ts
-    const fragment = document.createDocumentFragment();
-    const glyphs = ['❆', '❄', '✻', '✼'];
-
-    for (let i = 0; i < count; i++) {
-      const flake = document.createElement('span');
-      flake.className = 'snow__flake';
-
-      const inner = document.createElement('span');
-      inner.className = 'snow__flake-inner';
-      const glyph = glyphs[Math.floor(Math.random() * glyphs.length)];
-      inner.textContent = glyph;
-      flake.appendChild(inner);
-
-      const left = Math.random() * 100; // vw
-      flake.style.left = `${left}vw`;
-
-      const yJitter = (Math.random() * 4 - 2); // от -2vh до +2vh
-      flake.style.setProperty('--y-jitter', `${yJitter}vh`);
-
-      const size = 14 + Math.random() * 12;
-      flake.style.setProperty('--size', `${size}px`);
-
-      const duration = 11 + Math.random() * 10;
-      flake.style.setProperty('--duration', `${duration}s`);
-
-      const swayDuration = 4 + Math.random() * 3;
-      flake.style.setProperty('--sway-duration', `${swayDuration}s`);
-
-      const delay = Math.random() * 10;
-      flake.style.setProperty('--delay', `${delay}s`);
-
-      const totalTime = delay + duration;
-      flake.dataset['totalTime'] = totalTime.toString();
-
-      const swayDelay = Math.random() * 3;
-      flake.style.setProperty('--sway-delay', `${swayDelay}s`);
-
-      const amplitude = 30 + Math.random() * 40; // 30–70 px
-      const dir = Math.random() < 0.5 ? -1 : 1;
-
-      flake.style.setProperty('--x1', `${dir * amplitude}px`);
-      flake.style.setProperty('--x2', `${-dir * amplitude}px`);
-
-      const rotationVariation = Math.random() * 60 - 30; // ±30°
-      flake.style.setProperty('--r1', `${90 + rotationVariation}deg`);
-      flake.style.setProperty('--r2', `${180 + rotationVariation}deg`);
-      flake.style.setProperty('--r3', `${270 + rotationVariation}deg`);
-      flake.style.setProperty('--r4', `${360 + rotationVariation}deg`);
-
-      fragment.appendChild(flake);
+  private static ensureCanvas(container: HTMLDivElement): HTMLCanvasElement {
+    const existing = container.querySelector('canvas');
+    if (existing instanceof HTMLCanvasElement) {
+      return existing;
     }
 
-    container.appendChild(fragment);
+    const canvas = document.createElement('canvas');
+    canvas.className = 'snow__canvas';
+    container.appendChild(canvas);
+    return canvas;
   }
 }

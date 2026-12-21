@@ -313,7 +313,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
       if (typeof loadedSettings.snowEnabled === 'boolean') {
         this.snowEnabled = loadedSettings.snowEnabled;
-        this.snowfall.setEnabled(this.snowEnabled);
+        this.snowfall.applyInitialEnabled(this.snowEnabled);
       }
 
       if (typeof loadedSettings.ambientBackgroundEnabled === 'boolean') {

@@ -22,7 +22,12 @@ import {
   selectGlobalTransition,
   selectSlideTransitions,
 } from '@lyri-cast/free-slide-store';
-import { AppActions, BridgeService, Pages } from '@lyri-cast/common-browser';
+import {
+  AppActions,
+  BridgeService,
+  Pages,
+  SnowfallManager,
+} from '@lyri-cast/common-browser';
 
 import { filterEmpty } from '@lyri-cast/common';
 import { combineLatest, filter, map, take } from 'rxjs';
@@ -76,6 +81,7 @@ export class FreeSlideCastingComponent
   private readonly textFit = inject(TextFitService);
   private readonly transitionService = inject(SlideTransitionService);
   private readonly youtube = inject(YoutubeCastingService);
+  private readonly snowfall = inject(SnowfallManager);
 
   @ViewChild('pixiHost', { static: true })
   pixiHostRef!: ElementRef<HTMLDivElement>;
@@ -171,6 +177,15 @@ export class FreeSlideCastingComponent
         if (paused) this.youtube.pauseAll();
       });
 
+    combineLatest([
+      this.store.select(selectFreeSlideCastingStarted),
+      this.store.select(selectFreeSlideCastingPaused),
+    ])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(([started, paused]) => {
+        this.snowfall.setCastingPaused(!started || paused);
+      });
+
     this.actions$
       .pipe(
         ofType(AppActions.openPage),
@@ -193,6 +208,7 @@ export class FreeSlideCastingComponent
   }
 
   ngOnDestroy(): void {
+    this.snowfall.setCastingPaused(false);
     this.youtube.clear();
     if (this.previousScene) {
       this.previousScene.destroy({ children: true });

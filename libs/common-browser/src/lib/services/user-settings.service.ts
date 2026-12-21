@@ -65,9 +65,6 @@ export class UserSettingsService {
 
       if (typeof s.snowEnabled === 'boolean') {
         result.snowEnabled = s.snowEnabled;
-        try {
-          localStorage.setItem('lyricast.snow', s.snowEnabled ? 'on' : 'off');
-        } catch {}
       }
 
       if (typeof s.ambientBackgroundEnabled === 'boolean') {

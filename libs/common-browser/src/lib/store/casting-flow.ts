@@ -130,7 +130,8 @@ function createOpenCastingEffect<State>({
   featureName,
   settingsSrv,
 }: CastingFlowOptions<State>) {
-  const castingPath = { path: [featureName, 'casting'] };
+  // NDI encodes each URL segment independently; nested features must stay split.
+  const castingPath = { path: [...featureName.split('/').filter(Boolean), 'casting'] };
   const castingFrozen$ = selectCastingFrozen
     ? store.select(selectCastingFrozen as never).pipe(
         map((value: unknown) => !!value),
@@ -142,66 +143,68 @@ function createOpenCastingEffect<State>({
     actions$.pipe(
       ofType(openCastingAction),
       withLatestFrom(store.select(selectOpenedWindow), castingFrozen$),
-      switchMap(([, windowData, frozen]) => {
-        if (windowData) {
-          if (frozen) {
-            return EMPTY;
+      switchMap(([, windowData, frozen]) => from(settingsSrv?.init() ?? Promise.resolve()).pipe(
+        switchMap(() => {
+          if (windowData) {
+            if (frozen) {
+              return EMPTY;
+            }
+
+            return of(openPageAction(castingPath) as Action);
           }
 
-          return of(openPageAction(castingPath) as Action);
-        }
-
-        const activeChannels = settingsSrv?.getActiveChannels() || [];
-        const allChannels = settingsSrv?.getChannels() || [];
-        const ndiChannels = activeChannels.filter((channel) => channel.targetType === 'ndi');
-        const ndiStarts = ndiChannels.map((channel) =>
-          settingsSrv?.startNdiChannel(channel, castingPath.path)
-        );
-
-        const mainChannel = allChannels.find((c) => c.id === 'main');
-        const shouldOpenMainPhysicalWindow = mainChannel
-          ? mainChannel.enabled && (mainChannel.targetType === 'display' || mainChannel.targetType === 'emulated')
-          : true;
-
-        if (!shouldOpenMainPhysicalWindow) {
-          return from(Promise.all(ndiStarts)).pipe(
-            filter((started) => started.some((ok, index) => ok && ndiChannels[index]?.role === 'main')),
-            tap(() => store.dispatch(AppActions.setProcId({
-              procId: -1,
-              pageType: AppWindowTypes.CASTING,
-            }))),
-            map(() => openPageAction(castingPath) as Action)
+          const activeChannels = settingsSrv?.getActiveChannels() || [];
+          const allChannels = settingsSrv?.getChannels() || [];
+          const ndiChannels = activeChannels.filter((channel) => channel.targetType === 'ndi');
+          const ndiStarts = ndiChannels.map((channel) =>
+            settingsSrv?.startNdiChannel(channel, castingPath.path)
           );
-        }
 
-        return getDisplayForCasting().pipe(
-          take(1),
-          switchMap((display) =>
-            from(
-              window.electronContext.openWindow({
-                display,
-                title: 'Main Casting',
-                channelId: 'main',
-                type: AppWindowTypes.CASTING,
-              })
-            ).pipe(
-              tap((procId) => {
-                store.dispatch(
-                  AppActions.setProcId({
-                    procId,
-                    pageType: AppWindowTypes.CASTING,
-                  })
-                );
-              }),
-              switchMap(() => bridge.queueEvents),
-              filter(
-                (event) => !!event && event.event === APP_COMMON_ACTIONS.appInit
-              ),
+          const mainChannel = allChannels.find((c) => c.id === 'main');
+          const shouldOpenMainPhysicalWindow = mainChannel
+            ? mainChannel.enabled && (mainChannel.targetType === 'display' || mainChannel.targetType === 'emulated')
+            : true;
+
+          if (!shouldOpenMainPhysicalWindow) {
+            return from(Promise.all(ndiStarts)).pipe(
+              filter((started) => started.some((ok, index) => ok && ndiChannels[index]?.role === 'main')),
+              tap(() => store.dispatch(AppActions.setProcId({
+                procId: -1,
+                pageType: AppWindowTypes.CASTING,
+              }))),
               map(() => openPageAction(castingPath) as Action)
+            );
+          }
+
+          return getDisplayForCasting().pipe(
+            take(1),
+            switchMap((display) =>
+              from(
+                window.electronContext.openWindow({
+                  display,
+                  title: 'Main Casting',
+                  channelId: 'main',
+                  type: AppWindowTypes.CASTING,
+                })
+              ).pipe(
+                tap((procId) => {
+                  store.dispatch(
+                    AppActions.setProcId({
+                      procId,
+                      pageType: AppWindowTypes.CASTING,
+                    })
+                  );
+                }),
+                switchMap(() => bridge.queueEvents),
+                filter(
+                  (event) => !!event && event.event === APP_COMMON_ACTIONS.appInit
+                ),
+                map(() => openPageAction(castingPath) as Action)
+              )
             )
-          )
-        );
-      })
+          );
+        })
+      ))
     )
   );
 }
@@ -413,7 +416,7 @@ export function createCastingFlow<State>(options: CastingFlowOptions<State>) {
             store.select(options.selectOpenedWindow)
           ),
           filter(([, process, openedWindow]) => !!process && !!openedWindow),
-          map(() => openPageAction({ path: [options.featureName, 'casting'] }) as Action)
+          map(() => openPageAction({ path: [...options.featureName.split('/').filter(Boolean), 'casting'] }) as Action)
         )
       )
     : (undefined as unknown as ReturnType<typeof createEffect>);

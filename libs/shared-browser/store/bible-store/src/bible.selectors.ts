@@ -1,3 +1,5 @@
+import type { BibleState } from './bible.store';
+import type { BibleBookShort } from '@lyri-cast/entities';
 import { createFeature, createSelector } from '@ngrx/store';
 import { BibleReducers } from './bible.reducers';
 
@@ -66,3 +68,14 @@ export const selectSelectedSecondaryTranslationSections = createSelector(
     return cache[cacheKey] ?? [];
   }
 );
+
+// Global shell consumers exist before the lazy Bible feature is registered.
+// Do not use createFeatureSelector here: absence is an expected root state.
+const emptyOptionalBooks: BibleBookShort[] = [];
+export function selectOptionalBibleState(state: { Bible?: BibleState }): BibleState | undefined {
+  return state.Bible;
+}
+export const selectOptionalBibleBooks = createSelector(selectOptionalBibleState,
+  state => state?.books ?? emptyOptionalBooks);
+export const selectOptionalBibleTranslate = createSelector(selectOptionalBibleState,
+  state => state?.selectedTranslate ?? null);

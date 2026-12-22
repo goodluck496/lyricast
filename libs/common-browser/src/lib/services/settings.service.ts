@@ -70,8 +70,19 @@ export class SettingsService {
   private emulationMode$ = new BehaviorSubject<boolean>(false);
 
   private initialized = false;
+  private initialization?: Promise<this>;
 
-  public async init() {
+  public init(): Promise<this> {
+    if (!this.initialization) {
+      this.initialization = this.initialize().catch(error => {
+        this.initialization = undefined;
+        throw error;
+      });
+    }
+    return this.initialization;
+  }
+
+  private async initialize(): Promise<this> {
     if (this.initialized) {
       return this;
     }

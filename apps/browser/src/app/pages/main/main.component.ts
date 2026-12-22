@@ -199,6 +199,10 @@ export class MainComponent implements OnInit {
       visible: true,
     },
     {
+      routerLink: ['./', Pages.SONGS_FEATURE, 'pixi', Pages.SONGS],
+      label: 'Песни2', tourAnchorId: 'menu:songs-pixi', icon: 'song_lyrics', visible: true,
+    },
+    {
       routerLink: ['./', Pages.FREE_SLIDE_FEATURE, FreeSlidePages.MAIN],
       label: PageTitlesMap.get(Pages.FREE_SLIDE) ?? FreeSlidePages.SLIDE,
       icon: 'storyboard',
@@ -232,6 +236,7 @@ export class MainComponent implements OnInit {
   ];
 
   getMenuAnchorId(page: MenuItem): string | null {
+    if (page.tourAnchorId) return page.tourAnchorId;
     const feature = page.routerLink?.[1];
     const leaf = page.routerLink?.[2] ?? page.routerLink?.[1];
 

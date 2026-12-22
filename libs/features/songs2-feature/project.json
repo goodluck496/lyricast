@@ -1,0 +1,7 @@
+{
+  "name": "songs2-feature",
+  "projectType": "library",
+  "sourceRoot": "libs/features/songs2-feature/src",
+  "prefix": "lyri",
+  "tags": []
+}

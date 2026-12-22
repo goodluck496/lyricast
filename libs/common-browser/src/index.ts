@@ -12,3 +12,6 @@ export * from './lib/adapters/custom-luxon-date-adapter';
 
 export * from './lib/events';
 export * from './lib/directives/lyri-fittext.directive';
+
+export * from './lib/song-renderer.config';
+export * from './lib/services/slide-transition.service';

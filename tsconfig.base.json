@@ -16,6 +16,9 @@
     "allowSyntheticDefaultImports": true,
     "baseUrl": ".",
     "paths": {
+      "@lyri-cast/ui-lib/slide-transition-preview": ["libs/ui-lib/src/lib/components/slide-transition-preview/slide-transition-preview.component.ts"],
+      "@lyri-cast/song-feature/pixi": ["libs/features/song-feature/src/pixi.ts"],
+      "@lyri-cast/songs2-feature": ["libs/features/songs2-feature/src/index.ts"],
       "@lyri-cast/*": ["libs/*/src/index.ts"],
       "@lyri-cast/asset-domain": ["libs/domains/asset-domain/src/index.ts"],
       "@lyri-cast/asset-management": [

@@ -1,7 +1,10 @@
+import { Router } from '@angular/router';
 import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import {
+  SONG_RENDERER_CONFIG,
+  isSongRendererRoute,
   AppActions,
   BridgeService,
   createCastingFlow,
@@ -30,11 +33,17 @@ export class SongsPageEffects {
   private readonly bridge = inject(BridgeService);
   private readonly settingsSrv = inject(SettingsService);
   private readonly window = inject(WindowService);
-  private readonly actions$ = inject(Actions);
+  private readonly rendererConfig = inject(SONG_RENDERER_CONFIG);
+  private readonly router = inject(Router);
+  // Route effects can remain registered after navigation. Only the active renderer
+  // may forward song actions to the casting window.
+  private readonly actions$ = new Actions(inject(Actions).pipe(
+    filter(() => isSongRendererRoute(this.router.url, this.rendererConfig))
+  ));
 
   private readonly base = createCastingFlow<SongPageState>({
     actionSource: SongActionSource,
-    featureName: Pages.SONGS_FEATURE,
+    featureName: this.rendererConfig.castingFeaturePath,
     openCastingAction: SongActions[SongActionsEnum.openCasting],
     openPageAction: SongActions[SongActionsEnum.openPage],
     startCastingAction: SongActions[SongActionsEnum.startCasting],
@@ -74,3 +83,7 @@ export class SongsPageEffects {
     )
   );
 }
+
+// Separate NgRx source identity for the experimental route.
+@Injectable()
+export class Songs2PageEffects extends SongsPageEffects {}

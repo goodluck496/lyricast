@@ -21,6 +21,7 @@ interface ActiveStreamSession {
   sender: any;
   offscreenWindow: BrowserWindow;
   active: boolean;
+  closed: Promise<void>;
   previewFrame?: NativeImage;
   previewRevision: number;
   previewInput?: NdiPreviewInputForwarder;
@@ -30,6 +31,7 @@ export class NdiBroadcasterService {
   private static instance: NdiBroadcasterService | null = null;
   private isNdiAvailable = false;
   private activeStreams = new Map<string, ActiveStreamSession>();
+  private readonly pendingStarts = new Map<string, Promise<boolean>>();
   private grandi: any = null;
   private readonly captureSessions = new WeakSet<Session>();
   private readonly pendingAudioCaptures = new WeakSet<WebFrameMain>();
@@ -102,6 +104,20 @@ export class NdiBroadcasterService {
   }
 
   public async startBroadcast(config: NdiStreamConfig): Promise<boolean> {
+    const pending = this.pendingStarts.get(config.channelId);
+    if (pending) return pending;
+    const start = this.startOrReuseBroadcast(config);
+    this.pendingStarts.set(config.channelId, start);
+    try {
+      return await start;
+    } finally {
+      if (this.pendingStarts.get(config.channelId) === start) {
+        this.pendingStarts.delete(config.channelId);
+      }
+    }
+  }
+
+  private async startOrReuseBroadcast(config: NdiStreamConfig): Promise<boolean> {
     if (!this.isNdiAvailable || !this.grandi) {
       console.warn(
         `[NDI] Cannot start stream "${config.streamName}": NDI SDK not available.`
@@ -109,9 +125,20 @@ export class NdiBroadcasterService {
       return false;
     }
 
-    // Stop existing stream for this channel if active
-    if (this.activeStreams.has(config.channelId)) {
-      this.stopBroadcast(config.channelId);
+    const existing = this.activeStreams.get(config.channelId);
+    if (existing?.active && !existing.offscreenWindow.isDestroyed() &&
+      existing.config.streamName === config.streamName &&
+      existing.config.role === config.role &&
+      ndiFps(existing.config.fps) === ndiFps(config.fps) &&
+      existing.config.width === config.width && existing.config.height === config.height &&
+      !!existing.config.adaptiveFps === !!config.adaptiveFps &&
+      !!existing.config.hasAlpha === !!config.hasAlpha) {
+      // OPEN_PAGE changes the song/Bible route without recreating the native sender.
+      existing.config = config;
+      return true;
+    }
+    if (existing) {
+      await this.stopBroadcast(config.channelId);
     }
 
     try {
@@ -174,11 +201,14 @@ export class NdiBroadcasterService {
 
       offscreenWin.webContents.setFrameRate(fps);
 
+      let finishClosing = () => {};
+      const closed = new Promise<void>(resolve => { finishClosing = resolve; });
       const session: ActiveStreamSession = {
         config,
         sender,
         offscreenWindow: offscreenWin,
         active: true,
+        closed,
         previewRevision: 0,
       };
       let frameErrorReported = false;
@@ -220,7 +250,7 @@ export class NdiBroadcasterService {
       const videoTimer = setInterval(sendLatestFrame, 1000 / fps);
 
       this.activeStreams.set(config.channelId, session);
-      offscreenWin.once('closed', () => {
+      offscreenWin.once('closed', async () => {
         session.active = false;
         clearInterval(videoTimer);
         App.castingWindowProcessIds.delete(procId);
@@ -231,7 +261,13 @@ export class NdiBroadcasterService {
         if (this.activeStreams.get(config.channelId) === session) {
           this.activeStreams.delete(config.channelId);
         }
-        sender.destroy();
+        try {
+          await sender.destroy();
+        } catch (error) {
+          console.error(`[NDI] Failed to release sender for ${config.channelId}:`, error);
+        } finally {
+          finishClosing();
+        }
       });
       try {
         await offscreenWin.loadURL(targetUrl.href);
@@ -257,13 +293,15 @@ export class NdiBroadcasterService {
     }
   }
 
-  public stopBroadcast(channelId: string): void {
+  public async stopBroadcast(channelId: string): Promise<void> {
     const session = this.activeStreams.get(channelId);
     if (!session) return;
 
+    session.active = false;
     if (!session.offscreenWindow.isDestroyed()) {
       session.offscreenWindow.destroy();
     }
+    await session.closed;
     console.log(`[NDI] Stopped stream for channel ${channelId}`);
   }
 

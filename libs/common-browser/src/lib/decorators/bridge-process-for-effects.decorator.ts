@@ -14,7 +14,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
  */
 export function BridgeProcessForEffectsDecorator(
   map: Record<string, (eventData: EventData) => Action>,
-  urlSegment?: string
+  urlSegment?: string | (() => string)
 ) {
   return function <
     T extends { new (...args: any[]): BaseEffectsWithBridgeInterface }
@@ -24,6 +24,7 @@ export function BridgeProcessForEffectsDecorator(
       override store = inject(Store);
       private destroyRef = inject(DestroyRef);
       private router = inject(Router, { optional: true });
+      private readonly activeUrlSegment = typeof urlSegment === 'function' ? urlSegment() : urlSegment;
 
       override actionMapper(eventData: EventData): Action | null {
         if (!(eventData.event in map)) {
@@ -42,7 +43,7 @@ export function BridgeProcessForEffectsDecorator(
             }
 
             // Проверяем, что событие предназначено для текущего активного роута
-            if (urlSegment && this.router && !this.router.url.includes(urlSegment)) {
+            if (this.activeUrlSegment && this.router && !this.router.url.includes(this.activeUrlSegment)) {
               return;
             }
 

@@ -1,7 +1,11 @@
+import { SlideTransition } from '@lyri-cast/entities';
 import { Injectable, inject, signal, WritableSignal } from '@angular/core';
 import { WindowService } from './window.service';
 
 export interface CastingAppearance {
+  songSectionFontSize?: number;
+  songTransition?: SlideTransition;
+  songTransitionInverted?: boolean;
   fontFamily: string;
   minFontSize: number;
   maxFontSize: number;
@@ -22,6 +26,7 @@ export const CASTING_APPEARANCE_UPDATE_EVENT = 'updateCastingAppearance';
 export type CastingAppearanceScope = 'songs' | 'bible';
 
 export const DEFAULT_CASTING_APPEARANCE: CastingAppearance = {
+  songSectionFontSize: 64,
   fontFamily: 'sans-serif',
   minFontSize: 28,
   maxFontSize: 110,
@@ -213,6 +218,7 @@ export class CastingAppearanceService {
 
     return {
       ...appearance,
+      songSectionFontSize: this.clampNumber(appearance.songSectionFontSize ?? 64, 20, 120),
       bibleVerseContextEnabled: appearance.bibleVerseContextEnabled !== false,
       bibleVerseContextOpacityPercent: this.clampNumber(appearance.bibleVerseContextOpacityPercent ?? 25, 0, 100),
       minFontSize,

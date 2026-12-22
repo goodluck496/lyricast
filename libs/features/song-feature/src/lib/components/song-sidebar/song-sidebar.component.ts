@@ -1,3 +1,8 @@
+import { songProgress } from '../pixi-song-player/song-pixi-frame';
+import { PixiSongControlsComponent } from '../pixi-song-player/pixi-song-controls.component';
+import { SongBlackoutService } from '../../services/song-blackout.service';
+import { PixiSongPlayerComponent } from '../pixi-song-player/pixi-song-player.component';
+import { SONG_RENDERER_CONFIG } from '@lyri-cast/common-browser';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -46,6 +51,8 @@ import { snapshot } from '@lyri-cast/common';
   imports: [
     CommonModule,
     SongCastingPreviewComponent,
+    PixiSongPlayerComponent,
+    PixiSongControlsComponent,
     NavigatorFeatureComponent,
     TourAnchorPrimeNgDirective,
     TourPrimeNgModule,
@@ -78,7 +85,8 @@ export class SongSidebarComponent {
   private readonly windowSrv = inject(WindowService);
   private readonly settingsSrv = inject(SettingsService);
   private readonly bridge = inject(BridgeService);
-  private readonly appearanceService = inject(CastingAppearanceService);
+  readonly appearanceService = inject(CastingAppearanceService);
+  readonly rendererConfig = inject(SONG_RENDERER_CONFIG);
   readonly textLayout = inject(SongTextLayoutService);
 
   activePreviewTab: 'main' | 'stage' = 'main';
@@ -114,6 +122,16 @@ export class SongSidebarComponent {
       )
     );
 
+  readonly currentSongNumber = computed(() => this.songPageSelectSrv.selectedSong()?.number ?? null);
+  readonly currentSongProgress = computed(() => songProgress(
+    this.songPageSelectSrv.selectedLyricsForCasting(), this.currentLyricIndex()
+  ));
+  readonly currentSongKey = computed(() => {
+    const song = this.songPageSelectSrv.selectedSong();
+    return song ? `${song.bookName.fileKey}:${song.number}` : '';
+  });
+  readonly currentLyricIndex = computed(() => this.songPageSelectSrv.selectedLyricLine()?.globalSongIndex ?? null);
+  readonly currentLyricTitle = computed(() => this.songPageSelectSrv.selectedLyric()?.sectionTitle ?? '');
   readonly currentLyricText = computed(() => {
     const line = this.songPageSelectSrv.selectedLyricLine();
     return line ? this.textLayout.formatHtmlForDisplay(line.text) : '';
@@ -199,11 +217,11 @@ export class SongSidebarComponent {
     this.castingSrv.closeCasting();
   }
 
-  isBlackoutAll = false;
+  private readonly blackout = inject(SongBlackoutService);
+  get isBlackoutAll(): boolean { return this.blackout.active(); }
 
   onBlackoutAllToggle(enabled: boolean): void {
-    this.isBlackoutAll = enabled;
-    this.bridge.send('BLACKOUT_ALL' as any, { active: enabled });
+    this.blackout.set(enabled);
   }
 
   async onOpenEmptyWindow(): Promise<void> {
@@ -215,7 +233,7 @@ export class SongSidebarComponent {
       this.store.dispatch(SongActions[SongActionsEnum.stopCasting]());
 
       await this.settingsSrv.openActiveCastingWindows({
-        featurePath: [Pages.SONGS_FEATURE, Pages.CASTING],
+        featurePath: [...this.rendererConfig.castingFeaturePath.split('/'), Pages.CASTING],
         onMainWindowProcId: (procId) => {
           this.store.dispatch(
             AppActions.setProcId({ procId, pageType: AppWindowTypes.CASTING })

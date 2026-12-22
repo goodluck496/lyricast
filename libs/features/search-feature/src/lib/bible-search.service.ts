@@ -4,14 +4,14 @@ import { BibleSearchDto, BibleTranslateShort } from '@lyri-cast/entities';
 import { BibleApiService } from '@lyri-cast/data-access-bible';
 
 import { Store } from '@ngrx/store';
-import { BibleState, selectSelectedTranslate } from '@lyri-cast/bible-store';
+import { selectOptionalBibleTranslate } from '@lyri-cast/bible-store';
 import { filterEmpty } from '@lyri-cast/common';
 
 @Injectable()
 export class BibleSearchService {
   apiSrv = inject(BibleApiService);
 
-  store = inject<Store<BibleState>>(Store);
+  store = inject(Store);
 
   isLoading = signal(false);
 
@@ -30,7 +30,7 @@ export class BibleSearchService {
 
     const translate$ = translate
       ? of(translate)
-      : this.store.select(selectSelectedTranslate);
+      : this.store.select(selectOptionalBibleTranslate);
     this.isLoading.set(true);
 
     if (this.searchResult$.value.search === query) {

@@ -73,7 +73,13 @@
     </button>
 
     @if (activePreviewTab === 'main') {
-      <lyri-song-casting-preview class="preview-content-fill" />
+      @if (rendererConfig.pixi) {
+        @defer (on immediate) {
+          <lyri-pixi-song-player [songNumber]="currentSongNumber()" [progress]="currentSongProgress()" [sequenceKey]="currentSongKey()" [slideIndex]="currentLyricIndex()" class="preview-content-fill" [text]="currentLyricText()"
+            [title]="currentLyricTitle()"
+            [appearance]="appearanceService.appearance()" [metrics]="true" />
+        }
+      } @else { <lyri-song-casting-preview class="preview-content-fill" /> }
     } @else {
       <div class="sidebar-stage-preview preview-content-fill">
         <div class="sidebar-stage-preview__header">
@@ -144,6 +150,11 @@
           [ngModel]="textLayout.fitTextAutoWrapEnabled()"
           (ngModelChange)="onFitTextAutoWrapToggle($event)"
         />
+      </div>
+      <div casting-appearance-extra>
+        @if (rendererConfig.pixi) {
+          @defer (on immediate) { <lyri-pixi-song-controls /> }
+        }
       </div>
     </lyri-casting-appearance-controls>
   </lyri-navigator-feature>

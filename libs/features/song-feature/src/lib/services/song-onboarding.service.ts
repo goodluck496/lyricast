@@ -188,25 +188,9 @@ export class SongOnboardingService {
   }
 
   goToOrRestart(params: { fromAnchorId: string; toAnchorId: string }): void {
-    if (!this.canTourNext(this.tourService)) {
-      return;
-    }
-
-    const hasOverlay = !!document.querySelector('tour-step-template');
-
-    // Если тур уже схлопнулся (оверлея нет) — перезапускаем с нужного шага.
-    if (!hasOverlay || !this.isRunning) {
-      this.startFrom(params.toAnchorId);
-      return;
-    }
-
-    // Если мы действительно на ожидаемом шаге — принудительно двигаемся дальше.
-    if (this.currentAnchorId === params.fromAnchorId) {
-      queueMicrotask(() => {
-        this.tourService.next();
-      });
-      return;
-    }
+    // Songs are also selected automatically on page load. Selection may advance
+    // an explicitly started tour, but must never start or reopen onboarding.
+    this.tryNext(params.fromAnchorId);
   }
 
   tryNext(expectedAnchorId: string): void {

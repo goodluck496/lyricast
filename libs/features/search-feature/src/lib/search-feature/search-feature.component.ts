@@ -1,3 +1,4 @@
+import { activeSongSearchPath } from '../song-search-route';
 import {
   AfterViewInit,
   Component,
@@ -33,7 +34,7 @@ import {
 } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Actions, ofType } from '@ngrx/effects';
-import { BibleActions, selectBooks, selectSelectedTranslate } from '@lyri-cast/bible-store';
+import { BibleActions, selectOptionalBibleBooks, selectOptionalBibleTranslate } from '@lyri-cast/bible-store';
 import { SelectModule } from 'primeng/select';
 import { Popover, PopoverModule } from 'primeng/popover';
 import { InputIconModule } from 'primeng/inputicon';
@@ -94,8 +95,8 @@ export class SearchFeatureComponent implements OnInit, AfterViewInit {
 
   searchControl = new FormControl<string>('');
 
-  books$ = this.store.select(selectBooks);
-  selectedTranslate$ = this.store.select(selectSelectedTranslate);
+  books$ = this.store.select(selectOptionalBibleBooks);
+  selectedTranslate$ = this.store.select(selectOptionalBibleTranslate);
 
   tabOptions = [
     { label: 'Библия', value: SearchTypeTabs.BIBLE },
@@ -253,6 +254,8 @@ export class SearchFeatureComponent implements OnInit, AfterViewInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .pipe(filter((event) => event.ctrlKey && event.code === 'KeyF'))
       .subscribe((event) => {
+        event.preventDefault();
+        if (activeSongSearchPath(this.router.url)) this.activeTab.setValue(SearchTypeTabs.SONGS);
         this.focusSearchInput();
         this.searchOverlay().show(event, this.input().el.nativeElement);
       });
@@ -341,15 +344,7 @@ export class SearchFeatureComponent implements OnInit, AfterViewInit {
         matrixParams: 'ignored',
       }
     );
-    const isSongPath = this.router.isActive(
-      [Pages.MAIN, Pages.SONGS_FEATURE, Pages.SONGS].join('/'),
-      {
-        paths: 'exact',
-        queryParams: 'exact',
-        fragment: 'ignored',
-        matrixParams: 'ignored',
-      }
-    );
+    const isSongPath = activeSongSearchPath(this.router.url) !== null;
 
     if (isBiblePath) {
       this.activeTab.setValue(SearchTypeTabs.BIBLE);

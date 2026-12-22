@@ -4,7 +4,8 @@ import { setupSnowfall, SnowfallController } from './snow';
 
 const STORAGE_KEY = 'lyricast.snow';
 const DEFAULT_SIZE_SCALE = 1;
-const CASTING_SIZE_SCALE = 1.3;
+const CASTING_SIZE_SCALE = 1.3 * 2;
+const PIXI_CASTING_SIZE_SCALE = DEFAULT_SIZE_SCALE * 2;
 
 export interface SnowfallRouteProfile {
   disabled: boolean;
@@ -48,6 +49,11 @@ export function resolveRouteProfile(url: string): SnowfallRouteProfile {
       disabled: true,
       sizeScale: DEFAULT_SIZE_SCALE,
     };
+  }
+
+  if (segments.some((segment, index) => segment === Pages.SONGS_FEATURE &&
+    segments[index + 1] === 'pixi' && segments[index + 2] === Pages.CASTING)) {
+    return { disabled: false, sizeScale: PIXI_CASTING_SIZE_SCALE };
   }
 
   if (

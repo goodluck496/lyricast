@@ -6,4 +6,5 @@ export type MenuItem = {
   label: string;
   visible: boolean;
   disabled?: boolean;
+  tourAnchorId?: string;
 };

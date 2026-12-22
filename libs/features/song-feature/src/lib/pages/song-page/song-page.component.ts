@@ -1,3 +1,6 @@
+import { presenterCommand } from '../../services/presenter-keys';
+import { SongBlackoutService } from '../../services/song-blackout.service';
+import { SONG_RENDERER_CONFIG, songPagePath } from '@lyri-cast/common-browser';
 import {
   AfterViewInit,
   ChangeDetectorRef,
@@ -126,6 +129,8 @@ interface SongListItem extends IUiLyriItemInList<IShortSong> {
   providers: [SongPageSelectService],
 })
 export class SongPageComponent implements OnInit, AfterViewInit {
+  private readonly blackout = inject(SongBlackoutService);
+  readonly pagePath = songPagePath(inject(SONG_RENDERER_CONFIG));
   private songPageSelectSrv = inject(SongPageSelectService);
   private readonly songsApiService = inject(SongsApiService);
   private readonly castingSrv = inject(CastingService);
@@ -452,29 +457,21 @@ export class SongPageComponent implements OnInit, AfterViewInit {
       )
       .subscribe();
 
-    fromEvent<KeyboardEvent>(window /*this.elRef.nativeElement*/, 'keydown')
-      .pipe(
-        debounceTime(100),
-        filter(() => this.isActivePage())
-      )
-      .subscribe((event: KeyboardEvent) => {
-        if (event.target instanceof HTMLElement && event.target.isContentEditable) {
-          return;
+    fromEvent<KeyboardEvent>(window, 'keydown')
+      .pipe(filter(() => this.isActivePage()), takeUntilDestroyed(this.destroyRef))
+      .subscribe(event => {
+        const command = presenterCommand(event);
+        if (!command) return;
+        if (command === 'blackout') {
+          event.preventDefault(); this.blackout.toggle(); return;
         }
-        console.log('event',event);
-        const selectedLyric = this.songPageSelectSrv.selectedLyric();
-        if (selectedLyric) {
-          if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp'].includes(event.key)) {
-            this.onNavigateSlide(event.key === 'ArrowDown' || event.key === 'PageDown' ? 'next' : 'prev');
-          }
-
-          if (event.key === 'Enter') {
-            this.onStartCasting(true);
-          }
-
-          if (event.key === 'Escape') {
-            this.onPauseCasting();
-          }
+        if (!this.songPageSelectSrv.selectedLyric()) return;
+        event.preventDefault();
+        switch (command) {
+          case 'next': this.onNavigateSlide('next'); break;
+          case 'prev': this.onNavigateSlide('prev'); break;
+          case 'start': this.onStartCasting(true); break;
+          case 'pause': this.onPauseCasting(); break;
         }
       });
 
@@ -673,7 +670,7 @@ export class SongPageComponent implements OnInit, AfterViewInit {
 
   isActivePage(): boolean {
     return this.router.isActive(
-      [Pages.MAIN, Pages.SONGS_FEATURE, Pages.SONGS].join('/'),
+      this.pagePath.join('/'),
       {
         paths: 'exact',
         queryParams: 'exact',

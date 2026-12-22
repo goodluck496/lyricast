@@ -16,6 +16,7 @@ import { lyriPlay } from '@lyri-cast/svg-icons/lyri-icons/lyri-play.icon';
 import { lyriStop } from '@lyri-cast/svg-icons/lyri-icons/lyri-stop.icon';
 
 export const SongFeatureRoutes: Routes = [
+  { path: 'pixi', loadChildren: () => import('@lyri-cast/songs2-feature').then(m => m.songs2Routes) },
   {
     path: '',
     pathMatch: 'full',

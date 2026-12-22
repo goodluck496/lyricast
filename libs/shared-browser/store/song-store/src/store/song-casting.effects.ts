@@ -1,3 +1,4 @@
+import { SONG_RENDERER_CONFIG } from '@lyri-cast/common-browser';
 import { inject, Injectable } from '@angular/core';
 import { Action, Store } from '@ngrx/store';
 import { SongPageState } from './song.reducers';
@@ -29,7 +30,7 @@ const actionsMap: Record<string, (eventData: EventData) => Action> = {
 };
 
 @Injectable()
-@BridgeProcessForEffectsDecorator(actionsMap, Pages.SONGS_FEATURE)
+@BridgeProcessForEffectsDecorator(actionsMap, () => `${inject(SONG_RENDERER_CONFIG).castingFeaturePath}/${Pages.CASTING}`)
 export class SongForCastingEffects implements BaseEffectsWithBridgeInterface {
   actions$ = inject(Actions);
   store = inject(Store<SongPageState>);

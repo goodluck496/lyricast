@@ -41,18 +41,18 @@ function createMockController(initialOptions: SnowfallOptions): MockSnowfallCont
 }
 
 describe('resolveRouteProfile', () => {
-  it('disables snowfall on bible casting and sets 1.3 scale on songs/free-slider casting', () => {
+  it('disables snowfall on bible casting and sets 2.6 scale on songs/free-slider casting', () => {
     expect(resolveRouteProfile('/bible-feature/casting')).toEqual({
       disabled: true,
       sizeScale: 1,
     });
     expect(resolveRouteProfile('/songs-feature/casting')).toEqual({
       disabled: false,
-      sizeScale: 1.3,
+      sizeScale: 2.6,
     });
     expect(resolveRouteProfile('/free-slider-feature/casting')).toEqual({
       disabled: false,
-      sizeScale: 1.3,
+      sizeScale: 2.6,
     });
     expect(resolveRouteProfile('/free-slider-feature/slide/42')).toEqual({
       disabled: false,
@@ -66,6 +66,11 @@ describe('resolveRouteProfile', () => {
       disabled: false,
       sizeScale: 1,
     });
+  });
+
+  it('doubles Pixi casting flakes without changing the operator page', () => {
+    expect(resolveRouteProfile('/songs-feature/pixi/casting?channelId=main')).toEqual({ disabled: false, sizeScale: 2 });
+    expect(resolveRouteProfile('/main/songs-feature/pixi/songs')).toEqual({ disabled: false, sizeScale: 1 });
   });
 
   it('strips query and hash before parsing route segments', () => {
@@ -84,14 +89,14 @@ describe('resolveRouteProfile', () => {
       ),
     ).toEqual({
       disabled: false,
-      sizeScale: 1.3,
+      sizeScale: 2.6,
     });
 
     expect(
       resolveRouteProfile('/free-slider-feature/casting?slide=3#preview'),
     ).toEqual({
       disabled: false,
-      sizeScale: 1.3,
+      sizeScale: 2.6,
     });
 
     expect(
@@ -107,7 +112,7 @@ describe('resolveRouteProfile', () => {
       ),
     ).toEqual({
       disabled: false,
-      sizeScale: 1.3,
+      sizeScale: 2.6,
     });
   });
 });
@@ -179,13 +184,13 @@ describe('SnowfallManager', () => {
     const songsManager = createManager('/songs-feature/casting?mode=live#top');
     songsManager.ensureRunning();
     expect(setupSpy).toHaveBeenCalledTimes(1);
-    expect(capturedOptions[0].sizeScale).toBe(1.3);
+    expect(capturedOptions[0].sizeScale).toBe(2.6);
     expect(controllers[0].isRunning()).toBe(true);
 
     const freeSlideManager = createManager('/free-slider-feature/casting');
     freeSlideManager.ensureRunning();
     expect(setupSpy).toHaveBeenCalledTimes(2);
-    expect(capturedOptions[1].sizeScale).toBe(1.3);
+    expect(capturedOptions[1].sizeScale).toBe(2.6);
     expect(controllers[1].isRunning()).toBe(true);
 
     const bibleManager = createManager('/bible-feature/casting');
@@ -203,8 +208,8 @@ describe('SnowfallManager', () => {
     { route: '/bible-feature/casting', enabled: false, paused: true, expectedRunning: false, expectedScale: 1 },
     { route: '/bible-feature/casting', enabled: true, paused: false, expectedRunning: false, expectedScale: 1 },
     { route: '/bible-feature/casting', enabled: true, paused: true, expectedRunning: false, expectedScale: 1 },
-    { route: '/songs-feature/casting', enabled: true, paused: false, expectedRunning: true, expectedScale: 1.3 },
-    { route: '/free-slider-feature/casting', enabled: true, paused: false, expectedRunning: true, expectedScale: 1.3 },
+    { route: '/songs-feature/casting', enabled: true, paused: false, expectedRunning: true, expectedScale: 2.6 },
+    { route: '/free-slider-feature/casting', enabled: true, paused: false, expectedRunning: true, expectedScale: 2.6 },
     { route: '/free-slider-feature/slide/7', enabled: true, paused: false, expectedRunning: true, expectedScale: 1 },
   ])(
     'enforces matrix route=$route enabled=$enabled paused=$paused => running=$expectedRunning scale=$expectedScale',
@@ -230,7 +235,7 @@ describe('SnowfallManager', () => {
 
     manager.updateRoute('/free-slider-feature/casting?slide=1#view');
     expect(setupSpy).toHaveBeenCalledTimes(1);
-    expect(capturedOptions[0].sizeScale).toBe(1.3);
+    expect(capturedOptions[0].sizeScale).toBe(2.6);
     expect(controllers[0].isRunning()).toBe(true);
 
     manager.updateRoute('/free-slider-feature/slide/15?from=/free-slider-feature/casting');
@@ -243,7 +248,7 @@ describe('SnowfallManager', () => {
     expect(controllers[0].isRunning()).toBe(false);
 
     manager.updateRoute('/songs-feature/casting');
-    expect(controllers[0].setScale).toHaveBeenCalledWith(1.3);
+    expect(controllers[0].setScale).toHaveBeenCalledWith(2.6);
     expect(controllers[0].resume).toHaveBeenCalled();
     expect(controllers[0].isRunning()).toBe(true);
   });
@@ -260,7 +265,7 @@ describe('SnowfallManager', () => {
     manager.setCastingPaused(false);
     expect(setupSpy).toHaveBeenCalledTimes(1);
     expect(controllers[0].isRunning()).toBe(true);
-    expect(controllers[0].getScale()).toBe(1.3);
+    expect(controllers[0].getScale()).toBe(2.6);
   });
 
   it('handles permutation: hide (pause) -> disable -> unhide (return)', () => {

@@ -1,3 +1,4 @@
+import { songSearchDestination } from '../../song-search-route';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -28,7 +29,6 @@ import { filterEmpty } from '@lyri-cast/common';
 import { TabsModule } from 'primeng/tabs';
 import { TooltipModule } from 'primeng/tooltip';
 import { Router } from '@angular/router';
-import { Pages } from '@lyri-cast/common-browser';
 import { ButtonModule } from 'primeng/button';
 
 @Component({
@@ -91,7 +91,7 @@ export class SongSearchResultComponent {
     );
 
   async onSelectSearchElement(value: ISongForSearch) {
-    const songPagePath = [Pages.MAIN, Pages.SONGS_FEATURE, Pages.SONGS];
+    const songPagePath = songSearchDestination(this.router.url);
     const isSongPage = this.router.isActive(songPagePath.join('/'), {
       paths: 'exact',
       queryParams: 'exact',
@@ -112,7 +112,7 @@ export class SongSearchResultComponent {
 
   async onPlaySearchElement(event: MouseEvent, value: ISongForSearch) {
     event.stopPropagation();
-    const songPagePath = [Pages.MAIN, Pages.SONGS_FEATURE, Pages.SONGS];
+    const songPagePath = songSearchDestination(this.router.url);
     const isSongPage = this.router.isActive(songPagePath.join('/'), {
       paths: 'exact',
       queryParams: 'exact',

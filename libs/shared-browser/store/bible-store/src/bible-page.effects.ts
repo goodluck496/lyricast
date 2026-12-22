@@ -6,7 +6,7 @@ import {
   BiblePresentationNavigatePayload,
   BibleSecondaryCastingContent,
   BibleSecondaryTranslationSettings,
-  createBibleSecondaryTranslationCacheKey
+  createBibleSecondaryTranslationCacheKey,
 } from './bible.actions';
 import {
   combineLatest,
@@ -20,7 +20,7 @@ import {
   switchMap,
   take,
   tap,
-  withLatestFrom
+  withLatestFrom,
 } from 'rxjs';
 
 import { BibleState } from './bible.store';
@@ -35,22 +35,26 @@ import {
   selectSelectedChapterSections,
   selectSelectedPath,
   selectSelectedTranslate,
-  selectSelectedVersesRange
+  selectSelectedVersesRange,
 } from './bible.selectors';
 import {
   AppActions,
   BaseEffectsWithBridgeInterface,
   BridgeProcessForEffectsDecorator,
   BridgeService,
-  WindowService
+  WindowService,
 } from '@lyri-cast/common-browser';
-import { APP_COMMON_ACTIONS, AppWindowTypes, EventData } from '@lyri-cast/common-electron';
+import {
+  APP_COMMON_ACTIONS,
+  AppWindowTypes,
+  EventData,
+} from '@lyri-cast/common-electron';
 import {
   BibleBookShort,
   BibleChapterSection,
   BibleChapterShort,
   BibleVerse,
-  BibleVerseForCasting
+  BibleVerseForCasting,
 } from '@lyri-cast/entities';
 import { BibleApiService } from '@lyri-cast/data-access-bible';
 
@@ -457,7 +461,11 @@ export class BiblePageEffects implements BaseEffectsWithBridgeInterface {
         bookTitle: book.title,
         text: [verse.text],
       },
-      secondaryContent, // Already optimized and filtered down to the requested verse in getSecondaryCastingContent
+      contextContent: sections
+        .flatMap((section) => section.content)
+        .filter((v) => Math.abs(v.number - verse.number) <= 1)
+        .map((v) => ({ ...v, text: [v.text], bookTitle: book.title })),
+      secondaryContent, // Includes adjacent verses for the context preview; renderers select the active range.
       nextIndex: verse.number,
       range: rangeData.range,
       versesInRange: rangeData.versesInRange,
@@ -520,7 +528,7 @@ export class BiblePageEffects implements BaseEffectsWithBridgeInterface {
       return undefined;
     }
 
-    // Find and map ONLY the requested verses immediately, completely bypassing chapter flatMap/mapping overhead
+    // Include immediate neighbors for LC-52 without mapping the entire chapter on navigation.
     let filteredVerses: BibleVerse[] = [];
     if (range) {
       const from = Math.min(range.from, range.to);
@@ -528,19 +536,18 @@ export class BiblePageEffects implements BaseEffectsWithBridgeInterface {
 
       for (const section of cachedSections) {
         for (const v of section.content) {
-          if (v.number >= from && v.number <= to) {
+          if (v.number >= from - 1 && v.number <= to + 1) {
             filteredVerses.push(v);
           }
         }
       }
     } else {
-      let foundVerse: BibleVerse | undefined;
       for (const section of cachedSections) {
-        foundVerse = section.content.find((v) => v.number === verseNumber);
-        if (foundVerse) {
-          filteredVerses.push(foundVerse);
-          break;
-        }
+        filteredVerses.push(
+          ...section.content.filter(
+            (v) => Math.abs(v.number - verseNumber) <= 1
+          )
+        );
       }
     }
 

@@ -1,22 +1,18 @@
-<div [ngStyle]="appearanceService.getBackgroundStyles(appearance())" class="casting-surface">
+<div
+  [ngStyle]="appearanceService.getBackgroundStyles(appearance())"
+  class="casting-surface"
+>
   <div [class.hide]="!showingContent()" class="info-block">
     <div
       [class.hide]="!displayedBookTitle()"
       [ngStyle]="appearanceService.getReferenceStyles(appearance())"
       class="info-block__type"
     >
-      {{ displayedBookTitle() }} - {{ selectedChapterId() }}:
-      @if (selectedRange(); as range) {
-        @if (range.from === range.to) {
-          {{ range.from }}
-        } @else {
-          {{ range.from }}-{{ range.to }}
-        }
-      } @else {
-        {{ selectedVerseId() }}
-      }
+      {{ displayedBookTitle() }} {{ selectedChapterId() }}
       @if (isSecondaryOnly() && secondaryTranslateTitle()) {
-        <span style="opacity: 0.8; margin-left: 6px; font-size: 0.85em;">({{ secondaryTranslateTitle() }})</span>
+      <span style="opacity: 0.8; margin-left: 6px; font-size: 0.85em"
+        >({{ secondaryTranslateTitle() }})</span
+      >
       }
     </div>
   </div>
@@ -25,81 +21,106 @@
     <div class="reveal">
       <div class="slides">
         @if (!hasSecondaryContent()) {
-          <section class="slides__section">
+        <section class="slides__section" [style.opacity]="isSecondaryOnly() ? secondaryOpacity() : 1">
+          <div
+            [maxFontSize]="appearance().maxFontSize"
+            [minFontSize]="appearance().minFontSize"
+            [fontFamily]="appearance().fontFamily"
+            [virtualWidth]="1920"
+            [virtualHeight]="1080"
+            [textToWatch]="displayedLine()"
+            class="slides__fit"
+            lyriFitText
+          >
+            <div class="slides__content-wrapper">
+              <lyri-bible-verse-context
+                    [opacityPercent]="appearance().bibleVerseContextOpacityPercent ?? 25"
+                    [enabled]="appearance().bibleVerseContextEnabled !== false"
+                [text]="sanitizeHtml(displayedLine())"
+                [verses]="
+                  isSecondaryOnly()
+                    ? secondaryContextContents()
+                    : contextContents()
+                "
+                [number]="selectedVerseId()"
+                [bookId]="selectedContents()[0]?.bookId ?? null"
+                [chapterId]="selectedChapterId()"
+                [multiple]="selectedRange() !== null"
+                [ngStyle]="appearanceService.getTextStyles(appearance())"
+                class="slides__content"
+              ></lyri-bible-verse-context>
+            </div>
+          </div>
+        </section>
+        } @else {
+        <section
+          [class.slides__secondary--bottom]="isSecondaryLayout('bottom')"
+          [class.slides__secondary--right]="isSecondaryLayout('right')"
+          [style.--secondary-size.%]="secondarySizePercent()"
+          class="slides__section slides__section--with-secondary"
+        >
+          <div class="slides__primary">
             <div
               [maxFontSize]="appearance().maxFontSize"
               [minFontSize]="appearance().minFontSize"
               [fontFamily]="appearance().fontFamily"
               [virtualWidth]="1920"
               [virtualHeight]="1080"
-              [textToWatch]="displayedLine()"
+              [textToWatch]="primaryLine()"
               class="slides__fit"
               lyriFitText
             >
               <div class="slides__content-wrapper">
-                <div
-                  [innerHTML]="sanitizeHtml(displayedLine())"
+                <lyri-bible-verse-context
+                    [opacityPercent]="appearance().bibleVerseContextOpacityPercent ?? 25"
+                    [enabled]="appearance().bibleVerseContextEnabled !== false"
+                  [text]="sanitizeHtml(primaryLine())"
+                  [verses]="contextContents()"
+                  [number]="selectedVerseId()"
+                  [bookId]="selectedContents()[0]?.bookId ?? null"
+                  [chapterId]="selectedChapterId()"
+                  [multiple]="selectedRange() !== null"
                   [ngStyle]="appearanceService.getTextStyles(appearance())"
-                  class="slides__content">
-                </div>
+                  class="slides__content"
+                ></lyri-bible-verse-context>
               </div>
             </div>
-          </section>
-        } @else {
-          <section
-            [class.slides__secondary--bottom]="isSecondaryLayout('bottom')"
-            [class.slides__secondary--right]="isSecondaryLayout('right')"
-            [style.--secondary-size.%]="secondarySizePercent()"
-            class="slides__section slides__section--with-secondary"
-          >
-            <div class="slides__primary">
-              <div
-                [maxFontSize]="appearance().maxFontSize"
-                [minFontSize]="appearance().minFontSize"
-                [fontFamily]="appearance().fontFamily"
-                [virtualWidth]="1920"
-                [virtualHeight]="1080"
-                [textToWatch]="primaryLine()"
-                class="slides__fit"
-                lyriFitText
-              >
-                <div class="slides__content-wrapper">
-                  <div
-                    [innerHTML]="sanitizeHtml(primaryLine())"
-                    [ngStyle]="appearanceService.getTextStyles(appearance())"
-                    class="slides__content">
-                  </div>
-                </div>
-              </div>
-            </div>
+          </div>
 
-            <div class="slides__secondary">
-              @if (secondaryTranslateTitle()) {
-                <div class="slides__secondary-title">
-                  {{ secondaryTranslateTitle() }}
-                </div>
-              }
+          <div class="slides__secondary" [style.opacity]="secondaryOpacity()">
+            @if (secondaryTranslateTitle()) {
+            <div class="slides__secondary-title">
+              {{ secondaryTranslateTitle() }}
+            </div>
+            }
 
-              <div
-                [maxFontSize]="appearance().maxFontSize"
-                [minFontSize]="appearance().minFontSize"
-                [fontFamily]="appearance().fontFamily"
-                [virtualWidth]="1920"
-                [virtualHeight]="1080"
-                [textToWatch]="secondaryLine()"
-                class="slides__fit slides__fit--secondary"
-                lyriFitText
-              >
-                <div class="slides__content-wrapper">
-                  <div
-                    [innerHTML]="sanitizeHtml(secondaryLine())"
-                    [ngStyle]="appearanceService.getTextStyles(appearance())"
-                    class="slides__content slides__content--secondary">
-                  </div>
-                </div>
+            <div
+              [maxFontSize]="appearance().maxFontSize"
+              [minFontSize]="appearance().minFontSize"
+              [fontFamily]="appearance().fontFamily"
+              [virtualWidth]="1920"
+              [virtualHeight]="1080"
+              [textToWatch]="secondaryLine()"
+              class="slides__fit slides__fit--secondary"
+              lyriFitText
+            >
+              <div class="slides__content-wrapper">
+                <lyri-bible-verse-context
+                    [opacityPercent]="appearance().bibleVerseContextOpacityPercent ?? 25"
+                    [enabled]="appearance().bibleVerseContextEnabled !== false"
+                  [text]="sanitizeHtml(secondaryLine())"
+                  [verses]="secondaryContextContents()"
+                  [number]="selectedVerseId()"
+                  [bookId]="selectedContents()[0]?.bookId ?? null"
+                  [chapterId]="selectedChapterId()"
+                  [multiple]="selectedRange() !== null"
+                  [ngStyle]="appearanceService.getTextStyles(appearance())"
+                  class="slides__content slides__content--secondary"
+                ></lyri-bible-verse-context>
               </div>
             </div>
-          </section>
+          </div>
+        </section>
         }
       </div>
     </div>

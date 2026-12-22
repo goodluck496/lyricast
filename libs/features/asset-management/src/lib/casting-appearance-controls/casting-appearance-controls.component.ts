@@ -7,6 +7,7 @@ import type { ColorPickerChangeEvent } from 'primeng/types/colorpicker';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
+import { SliderModule } from 'primeng/slider';
 import { ToggleButtonModule } from 'primeng/togglebutton';
 import { AssetDto } from '@lyri-cast/entities';
 import { Subject, timer } from 'rxjs';
@@ -32,6 +33,7 @@ import { AssetPickerComponent } from '../asset-picker/asset-picker.component';
     DialogModule,
     InputNumberModule,
     SelectModule,
+    SliderModule,
     ToggleButtonModule,
     AssetPickerComponent,
   ],

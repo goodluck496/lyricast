@@ -1,3 +1,4 @@
+import { BibleVerseContextComponent } from '../../components/verse-context/bible-verse-context.component';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -12,7 +13,7 @@ import {
   OnDestroy,
   OnInit,
   signal,
-  viewChildren
+  viewChildren,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -40,13 +41,13 @@ import {
   selectCastingPaused,
   selectCastingProcess,
   selectCastingProcessNavigate,
-  selectSecondaryTranslationSettings
+  selectSecondaryTranslationSettings,
 } from '@lyri-cast/bible-store';
 
 @Component({
   selector: 'lyri-bible-casting-page',
   standalone: true,
-  imports: [CommonModule, LyriFitTextDirective],
+  imports: [CommonModule, LyriFitTextDirective, BibleVerseContextComponent],
   templateUrl: './bible-casting.component.html',
   styleUrl: './bible-casting.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +58,8 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
   selectedBookTitle = signal('');
   selectedBook = signal<BibleBookShort | null>(null);
   selectedChapterId = signal<number | null>(null);
+  contextContents = signal<BibleVerseForCasting[]>([]);
+  secondaryContextContents = signal<BibleVerseForCasting[]>([]);
   selectedContents = signal<BibleVerseForCasting[]>([]);
   selectedVerseId = signal<number>(1);
   selectedRange = signal<{ from: number; to: number } | null>(null);
@@ -66,6 +69,7 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
   secondaryEnabled = signal(false);
   secondaryLayout = signal<BibleSecondaryCastingLayout>('right');
   secondarySizePercent = signal(50);
+  secondaryOpacity = signal(1);
   secondaryDestination = signal<BibleSecondaryDestination>('split');
   private readonly route = inject(ActivatedRoute);
   private readonly settingsSrv = inject(SettingsService);
@@ -100,6 +104,7 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   private revealInitialized = false;
   private resizeFrameId: number | null = null;
+  private latestPresentationPayload: BibleStartCastingPayload | BiblePresentationNavigatePayload | null = null;
   private currentCastingPayload: BibleStartCastingPayload | null = null;
 
   @HostListener('window:resize')
@@ -150,16 +155,23 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
         }
       });
 
-    if (this.bridge.windowSrv.hasElectron && this.bridge.windowSrv.electronContext.getWindowChannel) {
-      this.bridge.windowSrv.electronContext.getWindowChannel().then((channelId) => {
-        if (channelId) {
-          const ch = this.settingsSrv.getChannels().find((c) => c.id === channelId);
-          if (ch && ch.role === 'secondary_bible') {
-            this.isSecondaryOnly.set(true);
-            this.cdr.markForCheck();
+    if (
+      this.bridge.windowSrv.hasElectron &&
+      this.bridge.windowSrv.electronContext.getWindowChannel
+    ) {
+      this.bridge.windowSrv.electronContext
+        .getWindowChannel()
+        .then((channelId) => {
+          if (channelId) {
+            const ch = this.settingsSrv
+              .getChannels()
+              .find((c) => c.id === channelId);
+            if (ch && ch.role === 'secondary_bible') {
+              this.isSecondaryOnly.set(true);
+              this.cdr.markForCheck();
+            }
           }
-        }
-      });
+        });
     }
 
     this.castingPaused$
@@ -201,9 +213,12 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
         this.secondaryEnabled.set(settings.enabled);
         this.secondaryLayout.set(settings.layout);
         this.secondarySizePercent.set(settings.sizePercent);
+        this.secondaryOpacity.set((settings.opacityPercent ?? 100) / 100);
         this.secondaryDestination.set(settings.destination || 'split');
 
-        if (!settings.enabled) {
+        if (this.latestPresentationPayload) {
+          this.applySecondaryContent(this.latestPresentationPayload);
+        } else if (!settings.enabled) {
           this.secondaryContents.set([]);
         }
 
@@ -234,6 +249,8 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
   startCastingHandler(payload: BibleStartCastingPayload) {
     this.clearSlides();
     this.currentCastingPayload = payload;
+    this.latestPresentationPayload = payload;
+    this.contextContents.set(payload.content);
     this.appearanceService.set(
       payload.appearance ?? this.appearance(),
       'bible'
@@ -263,6 +280,7 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   navigateCastingHandler(payload: BiblePresentationNavigatePayload) {
+    this.latestPresentationPayload = payload;
     if (!this.deckRef) {
       return;
     }
@@ -283,6 +301,9 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
       this.selectedContents.set([payload.currentContent]);
     }
 
+    this.contextContents.set(
+      payload.contextContent ?? this.currentCastingPayload?.content ?? []
+    );
     const currentContent = this.selectedContents()[0] ?? payload.currentContent;
     this.selectedBookTitle.set(currentContent.bookTitle.full);
     this.selectedChapterId.set(currentContent.chapterId);
@@ -351,12 +372,6 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.secondaryDestination() === 'dedicated') {
       return false;
     }
-    const hasDedicatedScreen = this.settingsSrv
-      .getActiveChannels()
-      .some((c) => c.role === 'secondary_bible');
-    if (hasDedicatedScreen) {
-      return false;
-    }
     return this.secondaryEnabled() && this.secondaryContents().length > 0;
   }
 
@@ -364,6 +379,7 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
     payload: BibleStartCastingPayload | BiblePresentationNavigatePayload
   ): void {
     const secondary = payload.secondaryContent;
+    this.secondaryContextContents.set(secondary?.content ?? []);
 
     if (!this.secondaryEnabled() || !secondary) {
       this.secondaryContents.set([]);
@@ -419,6 +435,7 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
     const nextPayload: BiblePresentationNavigatePayload = {
       currentContent: nextVerse,
       secondaryContent: payload.secondaryContent,
+      contextContent: payload.content,
       nextIndex: nextVerse.number,
     };
 
@@ -435,6 +452,7 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
     this.secondaryEnabled.set(payload.secondarySettings.enabled);
     this.secondaryLayout.set(payload.secondarySettings.layout);
     this.secondarySizePercent.set(payload.secondarySettings.sizePercent);
+    this.secondaryOpacity.set((payload.secondarySettings.opacityPercent ?? 100) / 100);
     if (payload.secondarySettings.destination) {
       this.secondaryDestination.set(payload.secondarySettings.destination);
     }

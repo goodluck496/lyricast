@@ -170,6 +170,8 @@ export const BibleReducers = createReducer<BibleState>(
       secondaryTranslationSettings: {
         ...state.secondaryTranslationSettings,
         ...data,
+        opacityPercent: Math.max(0, Math.min(100,
+          data.opacityPercent ?? state.secondaryTranslationSettings.opacityPercent ?? 100)),
       },
       secondaryTranslationCache: enabled ? state.secondaryTranslationCache : {},
     } satisfies BibleState;

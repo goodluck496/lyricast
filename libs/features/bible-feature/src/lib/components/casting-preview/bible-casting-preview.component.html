@@ -1,33 +1,104 @@
-<div [ngStyle]="appearanceService.getBackgroundStyles(appearance())" class="preview-surface">
+<div
+  [ngStyle]="appearanceService.getBackgroundStyles(appearance())"
+  class="preview-surface"
+>
   <div class="preview-header">
     @if (selectedBibleVerseForCast(); as data) {
-      <div [ngStyle]="appearanceService.getReferenceStyles(appearance())" class="preview-ref-line">
-        {{ previewBookTitle() }}
-        {{ data.chapterId }}:
-        @if (selectedRange(); as range) {
-          @if (range.from === range.to) {
-            {{ range.from }}
-          } @else {
-            {{ range.from }}-{{ range.to }}
-          }
-        } @else {
-          {{ data.number }}
-        }
-        @if (previewMode() === 'secondary' && secondaryTranslateTitle()) {
-          <span class="preview-translate-badge">{{ secondaryTranslateTitle() }}</span>
-        }
-      </div>
-    }
-    @if (previewMode() === 'secondary') {
-      <div class="preview-mode-tag">Отдельный монитор • 100% размер</div>
+    <div
+      [ngStyle]="appearanceService.getReferenceStyles(appearance())"
+      class="preview-ref-line"
+    >
+      {{ previewBookTitle() }}
+      {{ data.chapterId }}
+      @if (previewMode() === 'secondary' && secondaryTranslateTitle()) {
+      <span class="preview-translate-badge">{{
+        secondaryTranslateTitle()
+      }}</span>
+      }
+    </div>
+    } @if (previewMode() === 'secondary') {
+    <div class="preview-mode-tag">Отдельный монитор • 100% размер</div>
     }
   </div>
   <div class="preview-deck">
     <div class="reveal">
       <div class="slides">
         @if (previewMode() === 'secondary') {
-          <section class="preview-slide--single">
-            <div class="preview-primary">
+        <section class="preview-slide--single" [style.opacity]="secondaryOpacity()">
+          <div class="preview-primary">
+            <div
+              [maxFontSize]="appearance().maxFontSize"
+              [minFontSize]="appearance().minFontSize"
+              [fontFamily]="appearance().fontFamily"
+              [virtualWidth]="1920"
+              [virtualHeight]="1080"
+              [textToWatch]="secondarySlideText()"
+              class="preview-fit"
+              lyriFitText
+            >
+              <div class="slide-content-wrapper">
+                <lyri-bible-verse-context
+                    [opacityPercent]="appearance().bibleVerseContextOpacityPercent ?? 25"
+                    [enabled]="appearance().bibleVerseContextEnabled !== false"
+                  [text]="secondarySlideText() || '— Нет текста —'"
+                  [verses]="secondaryContextContents()"
+                  [number]="selectedBibleVerseForCast()?.number ?? 1"
+                  [bookId]="selectedBibleVerseForCast()?.bookId ?? null"
+                  [chapterId]="selectedBibleVerseForCast()?.chapterId ?? null"
+                  [multiple]="multipleContext()"
+                  [ngStyle]="appearanceService.getTextStyles(appearance())"
+                  class="slide-content"
+                ></lyri-bible-verse-context>
+              </div>
+            </div>
+          </div>
+        </section>
+        } @else {
+        <section
+          [class.preview-slide--bottom]="
+            hasSecondaryContent() && isSecondaryLayout('bottom')
+          "
+          [class.preview-slide--right]="
+            hasSecondaryContent() && isSecondaryLayout('right')
+          "
+          [class.preview-slide--with-secondary]="hasSecondaryContent()"
+          [style.--secondary-size.%]="secondarySizePercent()"
+        >
+          <div class="preview-primary">
+            <div
+              [maxFontSize]="appearance().maxFontSize"
+              [minFontSize]="appearance().minFontSize"
+              [fontFamily]="appearance().fontFamily"
+              [virtualWidth]="1920"
+              [virtualHeight]="1080"
+              [textToWatch]="slideText()"
+              class="preview-fit"
+              lyriFitText
+            >
+              <div class="slide-content-wrapper">
+                <lyri-bible-verse-context
+                    [opacityPercent]="appearance().bibleVerseContextOpacityPercent ?? 25"
+                    [enabled]="appearance().bibleVerseContextEnabled !== false"
+                  [text]="slideText()"
+                  [verses]="contextContents()"
+                  [number]="selectedBibleVerseForCast()?.number ?? 1"
+                  [bookId]="selectedBibleVerseForCast()?.bookId ?? null"
+                  [chapterId]="selectedBibleVerseForCast()?.chapterId ?? null"
+                  [multiple]="multipleContext()"
+                  [ngStyle]="appearanceService.getTextStyles(appearance())"
+                  class="slide-content"
+                ></lyri-bible-verse-context>
+              </div>
+            </div>
+          </div>
+          @if (hasSecondaryContent()) {
+          <div class="preview-secondary" [style.opacity]="secondaryOpacity()">
+            @if (secondaryTranslateTitle()) {
+            <div class="preview-secondary-title">
+              {{ secondaryTranslateTitle() }}
+            </div>
+            }
+            <div class="preview-fit-wrapper">
               <div
                 [maxFontSize]="appearance().maxFontSize"
                 [minFontSize]="appearance().minFontSize"
@@ -39,69 +110,24 @@
                 lyriFitText
               >
                 <div class="slide-content-wrapper">
-                  <div
-                    [innerHTML]="secondarySlideText() || '— Нет текста —'"
+                  <lyri-bible-verse-context
+                    [opacityPercent]="appearance().bibleVerseContextOpacityPercent ?? 25"
+                    [enabled]="appearance().bibleVerseContextEnabled !== false"
+                    [text]="secondarySlideText()"
+                    [verses]="secondaryContextContents()"
+                    [number]="selectedBibleVerseForCast()?.number ?? 1"
+                    [bookId]="selectedBibleVerseForCast()?.bookId ?? null"
+                    [chapterId]="selectedBibleVerseForCast()?.chapterId ?? null"
+                    [multiple]="multipleContext()"
                     [ngStyle]="appearanceService.getTextStyles(appearance())"
-                    class="slide-content"></div>
+                    class="slide-content slide-content--secondary"
+                  ></lyri-bible-verse-context>
                 </div>
               </div>
             </div>
-          </section>
-        } @else {
-          <section
-            [class.preview-slide--bottom]="hasSecondaryContent() && isSecondaryLayout('bottom')"
-            [class.preview-slide--right]="hasSecondaryContent() && isSecondaryLayout('right')"
-            [class.preview-slide--with-secondary]="hasSecondaryContent()"
-            [style.--secondary-size.%]="secondarySizePercent()"
-          >
-            <div class="preview-primary">
-              <div
-                [maxFontSize]="appearance().maxFontSize"
-                [minFontSize]="appearance().minFontSize"
-                [fontFamily]="appearance().fontFamily"
-                [virtualWidth]="1920"
-                [virtualHeight]="1080"
-                [textToWatch]="slideText()"
-                class="preview-fit"
-                lyriFitText
-              >
-                <div class="slide-content-wrapper">
-                  <div
-                    [innerHTML]="slideText()"
-                    [ngStyle]="appearanceService.getTextStyles(appearance())"
-                    class="slide-content"></div>
-                </div>
-              </div>
-            </div>
-            @if (hasSecondaryContent()) {
-              <div class="preview-secondary">
-                @if (secondaryTranslateTitle()) {
-                  <div class="preview-secondary-title">
-                    {{ secondaryTranslateTitle() }}
-                  </div>
-                }
-                <div class="preview-fit-wrapper">
-                  <div
-                    [maxFontSize]="appearance().maxFontSize"
-                    [minFontSize]="appearance().minFontSize"
-                    [fontFamily]="appearance().fontFamily"
-                    [virtualWidth]="1920"
-                    [virtualHeight]="1080"
-                    [textToWatch]="secondarySlideText()"
-                    class="preview-fit"
-                    lyriFitText
-                  >
-                    <div class="slide-content-wrapper">
-                      <div
-                        [innerHTML]="secondarySlideText()"
-                        [ngStyle]="appearanceService.getTextStyles(appearance())"
-                        class="slide-content slide-content--secondary"></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            }
-          </section>
+          </div>
+          }
+        </section>
         }
       </div>
     </div>

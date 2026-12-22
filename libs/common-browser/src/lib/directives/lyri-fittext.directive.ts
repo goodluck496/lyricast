@@ -7,7 +7,7 @@ import {
   Input,
   NgZone,
   OnChanges,
-  SimpleChanges
+  SimpleChanges,
 } from '@angular/core';
 
 @Directive({
@@ -162,7 +162,8 @@ export class LyriFitTextDirective implements OnChanges, AfterViewInit {
     const fontFamily = computedStyle.fontFamily || 'sans-serif';
     const fontWeight = computedStyle.fontWeight || '700';
     const fontStyle = computedStyle.fontStyle || 'normal';
-    const text = el.textContent || '';
+    const text =
+      (el.querySelector('[data-fit-current]') ?? el).textContent || '';
 
     // Accounts for paddings and margins safely
     const padding = 16;

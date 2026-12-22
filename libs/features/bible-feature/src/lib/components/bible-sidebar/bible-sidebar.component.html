@@ -173,6 +173,18 @@
               ></p-select>
             </div>
 
+            <div class="secondary-panel-field">
+              <div class="flex justify-between text-xs mb-1">
+                <span class="field-label">Непрозрачность 2-го перевода:</span>
+                <span>{{ secondarySettings.opacityPercent ?? 100 }}%</span>
+              </div>
+              <mat-slider class="control-sidebar__secondary-slider" [min]="0" [max]="100" [step]="5">
+                <input matSliderThumb aria-label="Непрозрачность второго перевода"
+                  [value]="secondarySettings.opacityPercent ?? 100"
+                  (valueChange)="onSecondaryOpacityChange($event)" />
+              </mat-slider>
+            </div>
+
             @if (secondarySettings.destination === 'dedicated') {
               <div class="sidebar-dedicated-hint">
                 <i class="pi pi-check-circle"></i>

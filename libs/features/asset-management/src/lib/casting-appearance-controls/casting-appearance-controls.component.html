@@ -62,6 +62,29 @@
       ></p-toggleButton>
     </div>
 
+    @if (scope() === 'bible') {
+      <div class="casting-appearance__field casting-appearance__field--inline">
+        <span>Соседние стихи</span>
+        <p-toggleButton
+          [ngModel]="appearance().bibleVerseContextEnabled !== false"
+          (ngModelChange)="update({ bibleVerseContextEnabled: $event })"
+          ariaLabel="Соседние стихи"
+          onLabel="Да"
+          offLabel="Нет"
+        ></p-toggleButton>
+      </div>
+      <div class="casting-appearance__field">
+        <label for="bibleContextOpacity">Непрозрачность соседних стихов: {{ appearance().bibleVerseContextOpacityPercent ?? 25 }}%</label>
+        <p-slider
+          id="bibleContextOpacity"
+          ariaLabel="Непрозрачность соседних стихов"
+          [ngModel]="appearance().bibleVerseContextOpacityPercent ?? 25"
+          (ngModelChange)="update({ bibleVerseContextOpacityPercent: $event })"
+          [min]="0" [max]="100" [step]="5"
+        />
+      </div>
+    }
+
     <ng-content select="[casting-appearance-font-extra]" />
 
     <div class="casting-appearance__field">

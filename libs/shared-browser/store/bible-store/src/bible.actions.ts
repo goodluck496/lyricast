@@ -37,6 +37,7 @@ export type BibleSecondaryTranslationSettings = {
   translate: BibleTranslateShort | null;
   layout: BibleSecondaryCastingLayout;
   sizePercent: number;
+  opacityPercent?: number;
   destination?: BibleSecondaryDestination;
 };
 
@@ -50,6 +51,7 @@ export function createBibleSecondaryTranslationCacheKey(
 
 export type BiblePresentationNavigatePayload = {
   currentContent: BibleVerseForCasting;
+  contextContent?: BibleVerseForCasting[];
   secondaryContent?: BibleSecondaryCastingContent;
   nextIndex: number;
   /**

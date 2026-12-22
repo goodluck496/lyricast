@@ -1,3 +1,4 @@
+import { BibleVerseContextComponent } from '../verse-context/bible-verse-context.component';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -45,7 +46,7 @@ import {
 @Component({
   selector: 'lyri-bible-casting-preview',
   standalone: true,
-  imports: [CommonModule, LyriFitTextDirective],
+  imports: [CommonModule, LyriFitTextDirective, BibleVerseContextComponent],
   templateUrl: './bible-casting-preview.component.html',
   styleUrl: './bible-casting-preview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -111,6 +112,7 @@ export class BibleCastingPreviewComponent implements OnDestroy, AfterViewInit {
   secondarySizePercent = computed(
     () => this.secondarySettings()?.sizePercent ?? 50
   );
+  readonly secondaryOpacity = computed(() => (this.secondarySettings()?.opacityPercent ?? 100) / 100);
   secondaryTranslateTitle = computed(() => {
     const s = this.secondarySettings();
     if (!s?.enabled) return '';
@@ -145,7 +147,7 @@ export class BibleCastingPreviewComponent implements OnDestroy, AfterViewInit {
       const secondaryContent =
         navigate?.secondaryContent ?? process.secondaryContent;
       if (secondaryContent) {
-        const range = navigate?.range ?? process.range ?? null;
+        const range = (navigate ? navigate.range : process.range) ?? null;
         const fromIndex = navigate?.nextIndex ?? process.fromIndex;
 
         const secondaryVerses = this.prepareContentForDisplay(
@@ -208,7 +210,7 @@ export class BibleCastingPreviewComponent implements OnDestroy, AfterViewInit {
     let rawText = '';
     if (process && !paused) {
       let primaryVerses: BibleVerseForCasting[] = [];
-      const range = navigate?.range ?? process.range ?? null;
+      const range = (navigate ? navigate.range : process.range) ?? null;
       const fromIndex = navigate?.nextIndex ?? process.fromIndex;
 
       if (navigate && navigate.versesInRange?.length) {
@@ -258,7 +260,7 @@ export class BibleCastingPreviewComponent implements OnDestroy, AfterViewInit {
       const secondaryContent =
         navigate?.secondaryContent ?? process.secondaryContent;
       if (secondaryContent) {
-        const range = navigate?.range ?? process.range ?? null;
+        const range = (navigate ? navigate.range : process.range) ?? null;
         const fromIndex = navigate?.nextIndex ?? process.fromIndex;
 
         const secondaryVerses = this.prepareContentForDisplay(
@@ -286,6 +288,32 @@ export class BibleCastingPreviewComponent implements OnDestroy, AfterViewInit {
 
     return rawText ? this.sanitizer.bypassSecurityTrustHtml(rawText) : null;
   });
+  readonly contextRange = computed(() =>
+    this.castingProcess() && !this.castingPaused()
+      ? this.castingNavigate()
+        ? this.castingNavigate()?.range
+        : this.castingProcess()?.range
+      : this.selectedRange()
+  );
+  readonly multipleContext = computed(() => {
+    const range = this.contextRange();
+    return !!range && range.from !== range.to;
+  });
+  readonly contextContents = computed(() =>
+    this.castingProcess() && !this.castingPaused()
+      ? this.castingNavigate()?.contextContent ??
+        this.castingProcess()?.content ??
+        []
+      : this.sections().flatMap((section) => section.content)
+  );
+  readonly secondaryContextContents = computed(() =>
+    this.castingProcess() && !this.castingPaused()
+      ? (
+          this.castingNavigate()?.secondaryContent ??
+          this.castingProcess()?.secondaryContent
+        )?.content ?? []
+      : (this.secondarySections() ?? []).flatMap((section) => section.content)
+  );
   private resizeFrameId: number | null = null;
   private redrawFrameId: number | null = null;
 
@@ -330,6 +358,8 @@ export class BibleCastingPreviewComponent implements OnDestroy, AfterViewInit {
       embedded: true,
       overview: false,
       keyboard: false,
+      progress: false,
+      controls: false,
     });
     this.redrawPreview();
   }

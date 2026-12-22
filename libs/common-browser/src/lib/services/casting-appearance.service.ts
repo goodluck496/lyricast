@@ -5,6 +5,8 @@ export interface CastingAppearance {
   fontFamily: string;
   minFontSize: number;
   maxFontSize: number;
+  bibleVerseContextEnabled?: boolean;
+  bibleVerseContextOpacityPercent?: number;
   fontWeight: '400' | '700';
   textColor: string;
   shadowColor: string;
@@ -22,7 +24,9 @@ export type CastingAppearanceScope = 'songs' | 'bible';
 export const DEFAULT_CASTING_APPEARANCE: CastingAppearance = {
   fontFamily: 'sans-serif',
   minFontSize: 28,
-  maxFontSize: 140,
+  maxFontSize: 110,
+  bibleVerseContextEnabled: true,
+  bibleVerseContextOpacityPercent: 25,
   fontWeight: '700',
   textColor: '#ffdd00',
   shadowColor: '#000000',
@@ -209,6 +213,8 @@ export class CastingAppearanceService {
 
     return {
       ...appearance,
+      bibleVerseContextEnabled: appearance.bibleVerseContextEnabled !== false,
+      bibleVerseContextOpacityPercent: this.clampNumber(appearance.bibleVerseContextOpacityPercent ?? 25, 0, 100),
       minFontSize,
       maxFontSize,
       shadowBlur: this.clampNumber(appearance.shadowBlur, 0, 40),

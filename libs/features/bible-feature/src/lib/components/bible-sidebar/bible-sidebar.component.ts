@@ -319,6 +319,10 @@ export class BibleSidebarComponent {
     );
   }
 
+  onSecondaryOpacityChange(opacityPercent: number): void {
+    this.store.dispatch(BibleActions.updateSecondaryTranslationSettings({ opacityPercent }));
+  }
+
   onSecondarySizeChange(sizePercent: number): void {
     this.store.dispatch(
       BibleActions.updateSecondaryTranslationSettings({ sizePercent })

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import path from 'path';
 import axios from 'axios';
+import { normalizeForSearch } from '@lyri-cast/common/search-normalization';
 import {
   BibleBook,
   BibleBookShort,
@@ -236,14 +237,6 @@ export class BibleByFilesService {
     const escapeRegExp = (s: string) =>
       s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-    const normalize = (s: string) =>
-      (s ?? '')
-        .replace(/\u00A0/g, ' ') // NBSP -> space
-        .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()«»"'“”„]/g, ' ')
-        .toLowerCase()
-        .replace(/\s+/g, ' ')
-        .trim();
-
     // Собираем секцию в одну строку + карту индексов -> какой content и локальный offset
     function buildSectionIndex(section: any) {
       const parts: {
@@ -253,21 +246,24 @@ export class BibleByFilesService {
         localStart: number;
       }[] = [];
       let combined = '';
-      let cursor = 0;
 
       (section.content ?? []).forEach((c: any, i: number) => {
         const raw = c.text || '';
-        const norm = normalize(raw);
-        const start = cursor;
-        combined += (combined ? ' ' : '') + norm;
-        const end = combined.length; // после добавления
+        const norm = normalizeForSearch(raw);
+        if (!norm) {
+          return;
+        }
+
+        const hasPrefix = combined.length > 0;
+        const idxStart = hasPrefix ? combined.length + 1 : 0;
+        combined += (hasPrefix ? ' ' : '') + norm;
+        const idxEnd = combined.length - 1;
         parts.push({
-          idxStart: start + (combined ? 1 : 0), // с учётом добавленного пробела между кусками
-          idxEnd: end,
+          idxStart,
+          idxEnd,
           contentIndex: i,
           localStart: 0, // используем ниже
         });
-        cursor = end;
       });
 
       return { combined, parts };
@@ -307,7 +303,7 @@ export class BibleByFilesService {
       bookId ? b.number === bookId : true
     );
 
-    const normalizedSearch = normalize(search);
+    const normalizedSearch = normalizeForSearch(search);
     const terms = normalizedSearch.split(' ').filter(Boolean);
     if (terms.length === 0) return result;
 
@@ -365,7 +361,7 @@ export class BibleByFilesService {
           if (hits.length === 0) {
             // для каждого content посчитаем локальные матчи
             (section.content ?? []).forEach((c: any) => {
-              const nt = normalize(c.text || '');
+              const nt = normalizeForSearch(c.text || '');
               let score = 0;
               for (const tr of termRes) score += (nt.match(tr) || []).length;
               if (score > 0) {

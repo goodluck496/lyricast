@@ -21,6 +21,7 @@ export type LyricLine = {
    */
   globalSongIndex: number;
   text: string;
+  search?: string;
 };
 
 export type Lyric = {
@@ -38,6 +39,7 @@ export type Lyric = {
   type: LyricTypeEnum;
   splitLinesCount: number;
   lines: LyricLine[];
+  search?: string;
 };
 
 export type LyricForCasting = Lyric;
@@ -74,6 +76,7 @@ export interface ISong {
 
   ref?: string;
   category?: string;
+  search?: string;
 
   bookName: ISongBookName;
 }

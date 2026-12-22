@@ -38,11 +38,31 @@
                     >
                       <div class="list-item__wrapper">
                         <div class="list-item__number" [innerHTML]="item.number !== null && item.number !== undefined ? (item.number) : ''"></div>
-                        <div class="list-item__title" >
-                          <span class="list-item__title-content" [innerHTML]="item.title | highliter: data.search"></span>
+                        <div
+                          class="list-item__title"
+                          [pTooltip]="item.title"
+                          tooltipPosition="top"
+                        >
+                          @if (item.inlineContent) {
+                            <span
+                              class="list-item__title-content"
+                              [innerHTML]="item.title | highliter: data.search: 150: 'song'"
+                            ></span>
+                          } @else {
+                            <span
+                              class="list-item__title-content"
+                              [lyriSearchResultFragment]="item.title"
+                              [search]="data.search"
+                              mode="song"
+                            ></span>
+                          }
                         </div>
-                        <div class="song-search-result__item-text"
-                             [innerHTML]="item.inlineContent | highliter: data.search: 100"></div>
+                        <div
+                          class="song-search-result__item-text"
+                          [lyriSearchResultFragment]="item.inlineContent"
+                          [search]="data.search"
+                          mode="song"
+                        ></div>
                       </div>
                       <button
                         pButton

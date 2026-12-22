@@ -127,3 +127,19 @@
   }
 
 }
+
+.list-item__title {
+  flex: 0 1 180px;
+  min-width: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.list-item__title-content {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

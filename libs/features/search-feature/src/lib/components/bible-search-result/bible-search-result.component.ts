@@ -18,7 +18,7 @@ import {
   CdkVirtualScrollViewport,
 } from '@angular/cdk/scrolling';
 import { CdkListbox, CdkOption } from '@angular/cdk/listbox';
-import { HighlighterPipe } from '@lyri-cast/ui-lib';
+import { SearchResultFragmentDirective } from '@lyri-cast/ui-lib';
 import {
   BibleActions,
   selectSelectedBook,
@@ -44,7 +44,7 @@ import { ButtonModule } from 'primeng/button';
     CdkListbox,
     CdkVirtualForOf,
     CdkOption,
-    HighlighterPipe,
+    SearchResultFragmentDirective,
     TabsModule,
     ButtonModule,
   ],

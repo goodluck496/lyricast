@@ -275,6 +275,7 @@ export const songs = pgTable(
     author: text('author').notNull().default(''),
     ref: text('ref'),
     category: text('category'),
+    search: text('search'),
   },
   (table) => ({
     songUnique: uniqueIndex('songs_book_number_unique').on(table.songBookId, table.number),

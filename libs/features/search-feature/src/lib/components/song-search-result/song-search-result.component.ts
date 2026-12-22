@@ -20,9 +20,13 @@ import {
   CdkVirtualScrollViewport,
 } from '@angular/cdk/scrolling';
 import { CdkListbox, CdkOption } from '@angular/cdk/listbox';
-import { HighlighterPipe } from '@lyri-cast/ui-lib';
+import {
+  HighlighterPipe,
+  SearchResultFragmentDirective,
+} from '@lyri-cast/ui-lib';
 import { filterEmpty } from '@lyri-cast/common';
 import { TabsModule } from 'primeng/tabs';
+import { TooltipModule } from 'primeng/tooltip';
 import { Router } from '@angular/router';
 import { Pages } from '@lyri-cast/common-browser';
 import { ButtonModule } from 'primeng/button';
@@ -41,7 +45,9 @@ import { ButtonModule } from 'primeng/button';
     CdkListbox,
     CdkOption,
     HighlighterPipe,
+    SearchResultFragmentDirective,
     TabsModule,
+    TooltipModule,
     ButtonModule,
   ],
   templateUrl: './song-search-result.component.html',
@@ -74,16 +80,13 @@ export class SongSearchResultComponent {
   searchResult$: Observable<SongsSearchDto[]> = this.searchSrv.searchResult$
     .asObservable()
     .pipe(
-      map((results) => {
-        const emptyResults = results
-          .map((el) => !el.songs.length)
-          .every((empty) => empty);
-        if (emptyResults) {
-          return [];
+      map((results) => results.filter((el) => el.songs.length > 0)),
+      tap((results) => {
+        if (this.selectedTabIndex >= results.length) {
+          this.selectedTabIndex = 0;
         }
-        return results;
+        this.cdr.detectChanges();
       }),
-      tap(() => this.cdr.detectChanges()),
       filterEmpty()
     );
 

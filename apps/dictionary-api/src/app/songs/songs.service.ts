@@ -6,8 +6,12 @@ import {
   Logger,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { and, eq, ilike, inArray, sql, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import {
+  buildSongSearchKey,
+  tokenizeSearchQuery,
+} from '@lyri-cast/common/search-normalization';
 import { DRIZZLE } from '../database/database.providers';
 import * as schema from '../../lib/db/schema';
 import type { AuthUser } from '../auth/auth.service';
@@ -73,10 +77,15 @@ export class SongsService {
       await this.ensureDatasetMeta(trx);
 
       const { meta = [], lyrics, ...songData } = dto;
+      const search = buildSongSearchKey({
+        number: songData.number,
+        title: songData.title,
+        lyricsLines: this.extractLinesFromLyricDtos(lyrics),
+      });
 
       const [song] = await trx
         .insert(schema.songs)
-        .values(songData)
+        .values({ ...songData, search })
         .returning({ id: schema.songs.id });
 
       if (meta.length > 0) {
@@ -276,23 +285,62 @@ export class SongsService {
     songBookId: number,
     params?: { q?: string; page?: number; pageSize?: number },
   ): Promise<{ items: SongRecord[]; total: number }> {
-    const { q, page = 1, pageSize = 20 } = params || {};
-    const offset = (page - 1) * pageSize;
+    const { q, page, pageSize } = params || {};
+    const safePage =
+      typeof page === 'number' && Number.isFinite(page) && page >= 1
+        ? Math.floor(page)
+        : 1;
+    const safePageSize =
+      typeof pageSize === 'number' && Number.isFinite(pageSize) && pageSize >= 1
+        ? Math.floor(pageSize)
+        : 20;
+    const offset = (safePage - 1) * safePageSize;
 
-    const filters = [eq(schema.songs.songBookId, songBookId)];
-    if (q) {
-      const parsedNum = parseInt(q, 10);
-      const isNum = !isNaN(parsedNum) && parsedNum.toString() === q.trim();
+    const filters: SQL[] = [eq(schema.songs.songBookId, songBookId)];
+    const trimmedQuery = q?.trim() ?? '';
+    if (trimmedQuery.length > 0) {
+      const parsedNum = Number.parseInt(trimmedQuery, 10);
+      const isNum = !Number.isNaN(parsedNum) && parsedNum.toString() === trimmedQuery;
+      const tokens = tokenizeSearchQuery(trimmedQuery);
 
-      const parts = q.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-      const like = parts.length > 0 ? `%${parts.join('%')}%` : `%${q}%`;
+      if (tokens.length === 0 && !isNum) {
+        return { items: [], total: 0 };
+      }
 
-      const searchConditions = [ilike(schema.songs.title, like)];
+      const searchConditions: SQL[] = [];
+      if (tokens.length > 0) {
+        const patterns = tokens.map((token) => `%${this.escapeLikePattern(token)}%`);
+
+        const primaryMatch = and(
+          isNotNull(schema.songs.search),
+          ...patterns.map(
+            (pattern) => sql`${schema.songs.search} LIKE ${pattern} ESCAPE '\\'`,
+          ),
+        );
+        if (primaryMatch) {
+          searchConditions.push(primaryMatch);
+        }
+
+        const fallbackSearchExpr = this.buildFallbackSearchSql();
+        const fallbackMatch = and(
+          isNull(schema.songs.search),
+          ...patterns.map(
+            (pattern) => sql`${fallbackSearchExpr} LIKE ${pattern} ESCAPE '\\'`,
+          ),
+        );
+        if (fallbackMatch) {
+          searchConditions.push(fallbackMatch);
+        }
+      }
+
       if (isNum) {
         searchConditions.push(eq(schema.songs.number, parsedNum));
       }
 
-      filters.push(or(...searchConditions));
+      const combinedSearch = or(...searchConditions);
+      if (combinedSearch) {
+        filters.push(combinedSearch);
+      }
     }
 
     const items = await this.db
@@ -306,11 +354,12 @@ export class SongsService {
         author: schema.songs.author,
         ref: schema.songs.ref,
         category: schema.songs.category,
+        search: schema.songs.search,
       })
       .from(schema.songs)
       .where(and(...filters))
       .orderBy(schema.songs.number)
-      .limit(pageSize)
+      .limit(safePageSize)
       .offset(offset);
 
     const [countRow] = await this.db
@@ -358,9 +407,11 @@ export class SongsService {
    */
   async update(id: number, dto: UpdateSongDto) {
     await this.db.transaction(async (trx) => {
-      const existing = await trx.query.songs.findFirst({
-        where: eq(schema.songs.id, id),
-      });
+      const [existing] = await trx
+        .select()
+        .from(schema.songs)
+        .where(eq(schema.songs.id, id))
+        .for('update');
       if (!existing) {
         throw new NotFoundException('Song not found');
       }
@@ -376,6 +427,25 @@ export class SongsService {
       if (dto.author !== undefined) updates.author = dto.author;
       if (dto.ref !== undefined) updates.ref = dto.ref;
       if (dto.category !== undefined) updates.category = dto.category;
+
+      const shouldRecomputeSearch =
+        dto.number !== undefined ||
+        dto.title !== undefined ||
+        dto.lyrics !== undefined ||
+        existing.search === null;
+
+      if (shouldRecomputeSearch) {
+        const lyricsLines =
+          dto.lyrics !== undefined
+            ? this.extractLinesFromLyricDtos(dto.lyrics)
+            : this.extractLinesFromLoadedLyrics(await this.loadLyricsWithLines(trx, id));
+
+        updates.search = buildSongSearchKey({
+          number: dto.number ?? existing.number,
+          title: dto.title ?? existing.title,
+          lyricsLines,
+        });
+      }
 
       if (Object.keys(updates).length > 0) {
         await trx.update(schema.songs).set(updates).where(eq(schema.songs.id, id));
@@ -394,9 +464,11 @@ export class SongsService {
         }
       }
 
-      if (dto.lyrics) {
+      if (dto.lyrics !== undefined) {
         await trx.delete(schema.lyrics).where(eq(schema.lyrics.songId, id));
-        await this.persistLyrics(trx, id, dto.lyrics);
+        if (dto.lyrics.length > 0) {
+          await this.persistLyrics(trx, id, dto.lyrics);
+        }
       }
 
       await this.bumpSongBookAndCatalogVersion(trx, songBookId);
@@ -830,7 +902,8 @@ export class SongsService {
           key_signature TEXT NOT NULL,
           author TEXT NOT NULL,
           ref TEXT,
-          category TEXT
+          category TEXT,
+          search TEXT
         );
         CREATE TABLE song_meta (
           song_id INTEGER NOT NULL,
@@ -919,9 +992,9 @@ export class SongsService {
 
       const songStmt = dbSqlite.prepare(
         `INSERT INTO songs (
-          id, song_book_id, number, title, song_key, key_signature, author, ref, category
+          id, song_book_id, number, title, song_key, key_signature, author, ref, category, search
         ) VALUES (
-          @id, @song_book_id, @number, @title, @song_key, @key_signature, @author, @ref, @category
+          @id, @song_book_id, @number, @title, @song_key, @key_signature, @author, @ref, @category, @search
         )`,
       );
       const songMetaStmt = dbSqlite.prepare(
@@ -944,6 +1017,13 @@ export class SongsService {
 
       for (const item of songs) {
         const { song, meta, lyrics } = item;
+        const search =
+          song.search ??
+          buildSongSearchKey({
+            number: song.number,
+            title: song.title,
+            lyricsLines: this.extractLinesFromLoadedLyrics(lyrics),
+          });
         songStmt.run({
           id: song.id,
           song_book_id: song.songBookId,
@@ -954,6 +1034,7 @@ export class SongsService {
           author: song.author,
           ref: song.ref ?? null,
           category: song.category ?? null,
+          search,
         });
 
         meta.forEach((value, idx) => {
@@ -1622,6 +1703,11 @@ export class SongsService {
               author: song.author,
               ref: song.ref ?? null,
               category: song.category ?? null,
+              search: buildSongSearchKey({
+                number: song.number,
+                title: song.title,
+                lyricsLines: this.extractLinesFromExportLyrics(song.lyrics),
+              }),
             })),
           )
           .returning({ id: schema.songs.id, number: schema.songs.number });
@@ -1781,6 +1867,88 @@ export class SongsService {
     if (lineValues.length > 0) {
       await trx.insert(schema.lyricLines).values(lineValues);
     }
+  }
+
+  private escapeLikePattern(token: string): string {
+    return token.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
+  }
+
+  private buildFallbackSearchSql(): SQL {
+    return sql`btrim(
+      regexp_replace(
+        replace(
+          replace(
+            lower(
+              concat_ws(
+                ' ',
+                ${schema.songs.number}::text,
+                NULLIF(${schema.songs.title}, ''),
+                (
+                  SELECT string_agg(
+                    ${schema.lyricLines.text},
+                    ' '
+                    ORDER BY ${schema.lyrics.sortIndex} ASC, ${schema.lyrics.id} ASC, ${schema.lyricLines.lineIndex} ASC, ${schema.lyricLines.id} ASC
+                  )
+                  FROM ${schema.lyrics}
+                  INNER JOIN ${schema.lyricLines} ON ${schema.lyricLines.lyricId} = ${schema.lyrics.id}
+                  WHERE ${schema.lyrics.songId} = ${schema.songs.id}
+                    AND ${schema.lyricLines.text} IS NOT NULL
+                    AND ${schema.lyricLines.text} <> ''
+                )
+              )
+            ),
+            'Ё',
+            'е'
+          ),
+          'ё',
+          'е'
+        ),
+        '[^[:alnum:]а-яєіїґўa-z0-9]+',
+        ' ',
+        'g'
+      )
+    )`;
+  }
+
+  private extractLinesFromLyricDtos(lyrics?: SongLyricDto[]): string[] {
+    if (!Array.isArray(lyrics) || lyrics.length === 0) {
+      return [];
+    }
+
+    return [...lyrics]
+      .map((lyric, idx) => ({
+        sortIndex: lyric.sortIndex ?? idx,
+        idx,
+        lines: Array.isArray(lyric.lyrics) ? lyric.lyrics : [],
+      }))
+      .sort((a, b) => a.sortIndex - b.sortIndex || a.idx - b.idx)
+      .flatMap((lyric) =>
+        [...lyric.lines]
+          .sort((a, b) => a.lineIndex - b.lineIndex)
+          .map((line) => line.text),
+      );
+  }
+
+  private extractLinesFromExportLyrics(
+    lyrics?: SongBookExport['songs'][number]['lyrics'],
+  ): string[] {
+    if (!Array.isArray(lyrics) || lyrics.length === 0) {
+      return [];
+    }
+
+    return lyrics.flatMap((lyric) =>
+      Array.isArray(lyric.lines)
+        ? [...lyric.lines]
+            .sort((a, b) => a.index - b.index)
+            .map((line) => line.text)
+        : [],
+    );
+  }
+
+  private extractLinesFromLoadedLyrics(
+    lyrics: Awaited<ReturnType<typeof this.loadLyricsWithLines>>,
+  ): string[] {
+    return lyrics.flatMap((lyric) => lyric.lines.map((line) => line.text));
   }
 
   private resolveFileKey(data: SongBookExport): string | null {

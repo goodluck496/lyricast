@@ -18,6 +18,12 @@ import type {
   VersionsCheckResponseItemDto,
 } from '@lyri-cast/openapi-backend-songs-domain';
 import {
+  buildSongSearchKey,
+  matchesSearchTokens,
+  normalizeForSearch,
+  tokenizeSearchQuery,
+} from '@lyri-cast/common/search-normalization';
+import {
   IShortSong,
   ISong,
   ISongBook,
@@ -27,6 +33,17 @@ import {
   LyricLine,
   LyricTypeEnum,
 } from '@lyri-cast/entities';
+
+type RawLyricLineInput = string | LyricLine;
+type RawLyricInput = Omit<Lyric, 'lines'> & {
+  lines?: RawLyricLineInput[];
+};
+type RawSongInput = Omit<ISong, 'lyrics'> & {
+  lyrics?: RawLyricInput[];
+};
+type RawSongBookInput = Omit<ISongBook, 'songs'> & {
+  songs?: RawSongInput[];
+};
 
 export type SongDictionaryCardDto = {
   fileKey: string;
@@ -563,6 +580,66 @@ export class SongsService {
     }
   }
 
+  private normalizeLyricLine(
+    rawLine: RawLyricLineInput,
+    index: number
+  ): LyricLine {
+    if (typeof rawLine === 'string') {
+      return {
+        id: undefined,
+        rangeIndex: `${index}-${index}`,
+        index,
+        globalSongIndex: index,
+        text: rawLine,
+        search: normalizeForSearch(rawLine),
+      };
+    }
+
+    const text = rawLine.text ?? '';
+    return {
+      ...rawLine,
+      text,
+      search: normalizeForSearch(text),
+    };
+  }
+
+  private normalizeLyric(rawLyric: RawLyricInput): Lyric {
+    const rawLines = Array.isArray(rawLyric.lines) ? rawLyric.lines : [];
+    const normalizedLines: LyricLine[] = rawLines.map((line, index) =>
+      this.normalizeLyricLine(line, index)
+    );
+    const lyricSearch = normalizeForSearch(
+      normalizedLines.map((line) => line.text).join(' ')
+    );
+
+    return {
+      ...rawLyric,
+      lines: normalizedLines,
+      search: lyricSearch,
+    };
+  }
+
+  private normalizeSong(rawSong: RawSongInput): ISong {
+    const rawLyrics = Array.isArray(rawSong.lyrics) ? rawSong.lyrics : [];
+    const normalizedLyrics: Lyric[] = rawLyrics.map((lyric) =>
+      this.normalizeLyric(lyric)
+    );
+    const lyricsLines = normalizedLyrics.flatMap((lyric) =>
+      lyric.lines.map((line) => line.text)
+    );
+    const songSearch = buildSongSearchKey({
+      number: rawSong.number,
+      title: rawSong.title,
+      lyricsLines,
+    });
+
+    return {
+      ...rawSong,
+      lyrics: normalizedLyrics,
+      search: songSearch,
+    };
+  }
+
   readBook(name: string): ISongBook | null {
     if (name in this.bookCache) {
       return this.bookCache[name];
@@ -575,34 +652,11 @@ export class SongsService {
       }
 
       const jsonBook = fs.readFileSync(filePath);
-      const rawBook = JSON.parse(jsonBook.toString());
+      const rawBook: RawSongBookInput = JSON.parse(jsonBook.toString());
 
-      // нормализуем структуру строк куплетов: string[] -> LyricLine[]
       const book: ISongBook = {
         ...rawBook,
-        songs: (rawBook.songs || []).map((song: ISong) => ({
-          ...song,
-          lyrics: (song.lyrics || []).map((lyric: Lyric) => {
-            const lines = (lyric.lines || []) as any[];
-            // если это уже LyricLine[], оставляем как есть
-            if (lines.length > 0 && typeof lines[0] !== 'string') {
-              return lyric;
-            }
-            const normalizedLines: LyricLine[] = lines.map(
-              (text: string, index: number): LyricLine => ({
-                id: undefined,
-                rangeIndex: `${index}-${index}`,
-                index,
-                globalSongIndex: index,
-                text,
-              })
-            );
-            return {
-              ...lyric,
-              lines: normalizedLines,
-            } as Lyric;
-          }),
-        })),
+        songs: (rawBook.songs || []).map((song) => this.normalizeSong(song)),
       };
 
       this.bookCache[name] = book;
@@ -843,23 +897,45 @@ export class SongsService {
     return updatedSong;
   }
 
+  private getSongSearchKey(song: ISong): string {
+    if (song.search !== undefined) {
+      return song.search;
+    }
+
+    const lyricsLines = (song.lyrics || []).flatMap((lyric) =>
+      (lyric.lines || []).map((line) => line.text)
+    );
+
+    return buildSongSearchKey({
+      number: song.number,
+      title: song.title,
+      lyricsLines,
+    });
+  }
+
+  private getLyricSearchKey(lyric: Lyric): string {
+    if (lyric.search !== undefined) {
+      return lyric.search;
+    }
+
+    return normalizeForSearch(
+      (lyric.lines || []).map((line) => line.text).join(' ')
+    );
+  }
+
   findSongByText(bookName: string, text: string): ISong[] {
     const book = this.readBook(bookName);
     if (!book) {
       return [];
     }
 
-    const preparedText = text.trim().toLowerCase();
+    const tokens = tokenizeSearchQuery(text);
+    if (tokens.length === 0) {
+      return [];
+    }
 
-    return book.songs.filter(
-      (item) =>
-        String(item.number).includes(preparedText) ||
-        item.title.toLowerCase().includes(preparedText) ||
-        !!item.lyrics.find((lyric) =>
-          lyric.lines.find((el) => {
-            return el.text.trim().toLowerCase().includes(preparedText);
-          })
-        )
+    return book.songs.filter((song) =>
+      matchesSearchTokens(this.getSongSearchKey(song), tokens)
     );
   }
 
@@ -872,15 +948,39 @@ export class SongsService {
   }
 
   convertToSearchSong(song: ISong, query: string): ISongForSearch {
-    const preparedQuery = query.toLowerCase();
-    const inlineContent = song.lyrics.reduce((acc, curr) => {
-      const texts = (curr.lines || []).map((l) => l.text);
-      const joined = texts.join(' ').toLowerCase();
-      if (joined.includes(preparedQuery)) {
-        acc += texts.join(' ');
-      }
-      return acc;
-    }, '');
+    const tokens = tokenizeSearchQuery(query);
+    if (tokens.length === 0) {
+      return {
+        title: song.title,
+        number: song.number,
+        bookName: song.bookName,
+        inlineContent: '',
+      };
+    }
+
+    const lyricsWithText = (song.lyrics || []).map((lyric) => ({
+      text: (lyric.lines || [])
+        .map((line) => line.text)
+        .filter((lineText) => lineText.length > 0)
+        .join(' '),
+      search: this.getLyricSearchKey(lyric),
+    }));
+
+    const fullMatchLyrics = lyricsWithText.filter((lyric) =>
+      matchesSearchTokens(lyric.search, tokens)
+    );
+
+    const matchedLyrics =
+      fullMatchLyrics.length > 0
+        ? fullMatchLyrics
+        : lyricsWithText.filter((lyric) =>
+            tokens.some((token) => matchesSearchTokens(lyric.search, [token]))
+          );
+
+    const inlineContent = matchedLyrics
+      .map((lyric) => lyric.text)
+      .filter((text) => text.length > 0)
+      .join(' / ');
 
     return {
       title: song.title,

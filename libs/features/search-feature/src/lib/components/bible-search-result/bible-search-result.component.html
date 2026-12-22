@@ -42,7 +42,9 @@
                       </div>
                       <div
                         class="bible-search-result__item-text"
-                        [innerHTML]="item.content.text | highliter: searchResultDto.search || ''"
+                        [lyriSearchResultFragment]="item.content.text"
+                        [search]="searchResultDto.search || ''"
+                        mode="bible"
                       ></div>
                       <button
                         pButton

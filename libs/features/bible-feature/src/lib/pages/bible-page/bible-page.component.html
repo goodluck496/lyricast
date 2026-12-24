@@ -110,7 +110,10 @@
                       <div class="bible-books__index">{{ index + 1 }}</div>
                       <div class="bible-books__chapter-count"></div>
                     </div>
-                    <div class="dash-item__title">{{ data.baseEntity.title.full }}</div>
+                    <div class="dash-item__title"
+                         [attr.title]="data.baseEntity.title.full"
+                         [attr.lang]="bibleFormGroup.controls.translate.value?.baseEntity?.lang || 'ru'"
+                    >{{ data.baseEntity.title.full }}</div>
                   </div>
 
                 </div>

@@ -8,6 +8,7 @@ export * from './lib/interfaces';
 
 export * from './lib/decorators';
 export * from './lib/helpers';
+export * from './lib/helpers/presenter-keys';
 export * from './lib/adapters/custom-luxon-date-adapter';
 
 export * from './lib/events';

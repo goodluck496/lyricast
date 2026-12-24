@@ -51,6 +51,7 @@ import { DICTIONARIES_API_BASE } from '@lyri-cast/shared-browser/data-access/dic
 import { registerLocaleData } from '@angular/common';
 import localeRu from '@angular/common/locales/ru';
 import { MessageService } from 'primeng/api';
+import { startupLoadingInterceptor } from './startup/startup-loading.interceptor';
 
 registerLocaleData(localeRu);
 
@@ -69,7 +70,7 @@ export const appConfig: ApplicationConfig = {
     { provide: RouteReuseStrategy, useClass: CustomReuseStrategy },
     provideHttpClient(
       withInterceptorsFromDi(),
-      withInterceptors([browserScopedAuthInterceptor])
+      withInterceptors([startupLoadingInterceptor, browserScopedAuthInterceptor])
     ),
     { provide: BASE_API_TOKEN, useValue: 'svc://' },
     { provide: DICTIONARIES_API_BASE, useValue: 'svc://songs/dictionaries' },

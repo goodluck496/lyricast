@@ -1,3 +1,21 @@
-<div class="splash-container">
-  <img src="assets/icons/lyrilogo.png" alt="Lyricast Logo">
+<lyri-monthly-background />
+<div class="splash-container" role="status" aria-label="Загрузка LyriCast"
+     [attr.data-effect]="appearance.current.effect" [style.--season-accent]="appearance.current.accent">
+  <div class="splash-logo">
+    <img src="assets/seasonal/lyrilogo-refined.png" alt="LyriCast" width="184" height="184">
+  </div>
+  <div class="splash-particles" aria-hidden="true">
+    @for (particle of appearance.particles; track particle.id) {
+      <span [style.left]="particle.left" [style.animation-delay]="particle.delay"
+            [style.animation-duration]="particle.duration" [style.--particle-size]="particle.size"></span>
+    }
+  </div>
+  <div class="splash-status">
+    @if (startup.error(); as error) {
+      <p role="alert">{{ error }}</p>
+      <button pButton type="button" label="Повторить запуск" (click)="startup.retry()"></button>
+    } @else {
+      <p>Загрузка справочников и подготовка интерфейса…</p>
+    }
+  </div>
 </div>

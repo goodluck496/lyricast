@@ -1,0 +1,40 @@
+:host {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+  opacity: var(--monthly-opacity, 0.3);
+}
+
+.monthly-image {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  // Cover without stretching or exposing neighbouring atlas cells.
+  width: max(100cqw, 177.778cqh);
+  height: max(100cqh, 56.25cqw);
+  background-position: var(--monthly-position);
+  background-size: 300% 400%;
+  background-repeat: no-repeat;
+  transform: translate(-50%, -50%) scale(1.025);
+  filter: brightness(var(--monthly-brightness, 0.55)) blur(var(--monthly-blur, 4px));
+  transition: opacity 600ms ease, filter 600ms ease;
+}
+
+.monthly-image--preview {
+  filter: brightness(var(--monthly-brightness, 0.55)) blur(16px);
+}
+
+.monthly-image--full {
+  background-image: url('/assets/seasonal/monthly-nature-atlas.png');
+  opacity: 0;
+}
+
+.monthly-image--ready { opacity: 1; }
+.monthly-image--hidden { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .monthly-image { transition: none; }
+}

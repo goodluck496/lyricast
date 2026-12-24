@@ -1,5 +1,5 @@
-@if (isLoading()) {
-  <lyri-splash-screen />
+@if (isLoading() && $isNotCastingPage()) {
+  <lyri-splash-screen animate.leave="splash-leave" />
 }
 
 <router-outlet></router-outlet>

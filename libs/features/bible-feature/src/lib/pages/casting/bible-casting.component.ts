@@ -28,6 +28,7 @@ import {
   CastingAppearanceService,
   LyriFitTextDirective,
   Pages,
+  presenterCommand,
   SettingsService,
 } from '@lyri-cast/common-browser';
 import { APP_COMMON_ACTIONS } from '@lyri-cast/common-electron';
@@ -123,15 +124,10 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    if (['ArrowRight', 'ArrowDown'].includes(event.key)) {
+    const command = presenterCommand(event);
+    if (command === 'next' || command === 'prev') {
       event.preventDefault();
-      this.navigateLocalVerse('next');
-      return;
-    }
-
-    if (['ArrowLeft', 'ArrowUp'].includes(event.key)) {
-      event.preventDefault();
-      this.navigateLocalVerse('prev');
+      this.navigateLocalVerse(command);
     }
   }
 

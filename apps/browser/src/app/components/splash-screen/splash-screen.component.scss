@@ -1,39 +1,142 @@
 :host {
-  display: block;
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background-color: #000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #09121f;
   z-index: 9999;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  overflow: hidden;
+  --monthly-opacity: 1;
+  --monthly-brightness: 0.65;
+  --monthly-blur: 0px;
 }
 
 .splash-container {
-  // Optional: add styles to the container if needed
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, transparent 20%, #050d1b80 100%);
 }
 
-img {
-  width: 200px; // Or whatever size is appropriate
-  height: auto;
-  // Optional: add animation
-  animation: pulse 1.5s infinite ease-in-out;
+.splash-logo {
+  position: relative;
+  width: clamp(128px, 18vw, 184px);
+  aspect-ratio: 1;
+  animation: logo-reveal 650ms ease-out both;
+  filter: drop-shadow(0 8px 24px #02081780);
+
+  img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 6%;
+    border-radius: 50%;
+    box-shadow: 0 0 22px var(--season-accent);
+    opacity: 0.2;
+    animation: seasonal-glow 4s ease-in-out infinite;
+  }
 }
 
-@keyframes pulse {
-  0% {
-    transform: scale(1);
-    opacity: 0.7;
+.splash-status {
+  position: absolute;
+  top: calc(50% + 110px);
+  left: 20px;
+  right: 20px;
+  text-align: center;
+  color: #f1f5f9;
+  font-size: 13px;
+  text-shadow: 0 1px 5px #000;
+  z-index: 1;
+}
+
+[data-effect='snow'] .splash-logo::after,
+[data-effect='ice'] .splash-logo::after {
+  border-top: 2px solid var(--season-accent);
+}
+
+.splash-particles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+
+  span {
+    position: absolute;
+    top: -10%;
+    width: var(--particle-size);
+    height: var(--particle-size);
+    border-radius: 50%;
+    background: var(--season-accent);
+    opacity: 0;
+    animation: falling 10s linear infinite;
   }
-  50% {
-    transform: scale(1.1);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 0.7;
-  }
+}
+
+[data-effect='rain'] .splash-particles span {
+  width: 1px;
+  height: 17px;
+  animation-name: rain;
+}
+
+[data-effect='petals'] .splash-particles span,
+[data-effect='leaves'] .splash-particles span,
+[data-effect='seeds'] .splash-particles span {
+  width: calc(var(--particle-size) * 1.8);
+  height: calc(var(--particle-size) * 1.2);
+  border-radius: 80% 10% 70% 15%;
+}
+
+[data-effect='fireflies'] .splash-particles span,
+[data-effect='pollen'] .splash-particles span {
+  top: 60%;
+  box-shadow: 0 0 9px var(--season-accent);
+  animation-name: floating;
+}
+
+[data-effect='ice'] .splash-particles span {
+  border-radius: 0;
+  background: transparent;
+  border: 1px solid var(--season-accent);
+}
+
+[data-effect='mist'] .splash-particles span {
+  width: 25vw;
+  height: 12vh;
+  top: 65%;
+  filter: blur(30px);
+  animation-name: mist;
+}
+
+@keyframes logo-reveal {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes seasonal-glow {
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 0.3; }
+}
+@keyframes falling {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0); }
+  15%, 80% { opacity: 0.55; }
+  100% { opacity: 0; transform: translate(70px, 110vh) rotate(200deg); }
+}
+@keyframes rain {
+  0% { opacity: 0; transform: translate(0, 0); }
+  15%, 80% { opacity: 0.25; }
+  100% { opacity: 0; transform: translate(-60px, 110vh); }
+}
+@keyframes floating {
+  0%, 100% { opacity: 0; transform: translate(0, 0); }
+  50% { opacity: 0.65; transform: translate(30px, -90px); }
+}
+@keyframes mist {
+  0%, 100% { opacity: 0; transform: translateX(-20%); }
+  50% { opacity: 0.06; transform: translateX(20%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo, .splash-logo::after { animation: none; }
+  .splash-particles { display: none; }
 }

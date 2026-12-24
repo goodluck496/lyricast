@@ -84,3 +84,33 @@
 - The song number uses the same font size as the section heading. Pixi casting readiness waits for both renderer initialization and route navigation completion before emitting openedPage, so the route-filtered bridge can accept the first start event.
 - First startup also waits for SettingsService.init before choosing NDI/display channels. Concurrent initialization calls share one promise; an early click continues after settings load instead of selecting the display fallback from an empty channel list.
 - Live Electron tracing located the remaining failure in native NDI sender creation: replacing an existing stream could fail with "Failed to create NDI sender". NdiBroadcasterService now reuses unchanged streams, coalesces concurrent starts, and awaits sender release before replacing a stream with changed settings. The existing OPEN_PAGE bridge owns route changes.
+
+### Месячное оформление запуска
+- Angular shell использует общий MonthlyAppearanceService: 12 природных фонов по локальному месяцу запуска, единый выбор для заставки и рабочего окна.
+- MonthlyBackgroundComponent — декоративный блок оболочки (готового аналога в ui-lib/PrimeNG нет); CSS-переменные задают видимость, затемнение и размытие. Атлас 3x4 содержит только фоны, без подписей и логотипа.
+- SplashScreenComponent переиспользован: отдельная улучшенная эмблема на прозрачном фоне (до 184px), CSS-частицы по месяцу, prefers-reduced-motion. Готовность приложения не задерживается ради анимации.
+- Основное окно сохраняет статический фон 15%, brightness 0.55, blur 4px под контентом. Existing ambient background и его настройки сохранены; casting-маршруты не подключают месячный фон.
+- Оригинальный assets/build/icons/lyrilogo.png сохранён. Новые PNG находятся в assets/build/seasonal и копируются существующим browser assets pipeline.
+- Проверка месячного оформления: tsc --noEmit и ngc --noEmit для apps/browser прошли; ngc сообщает только два существующих unused-import предупреждения. SCSS компилируется; проверены 12 различных ячеек, граница года и fallback даты. Изолированный CSS preview в Edge: логотип 184/128px, muted opacity 0.15 + brightness 0.55 + blur 4px. Electron не собирался и не запускался; реальное сочетание с непрозрачными панелями требует просмотра после сборки.
+- Выход заставки: Angular animate.leave, 240ms, без блокировки кликов; reduced-motion сокращает исчезновение до 1ms. На casting-маршрутах заставка исключена.
+
+### Уточнение месячного оформления и готовности интерфейса
+- StartupReadinessService в browser shell объединяет готовность настроек/шрифтов, списков справочников, страницы и активных HTTP-запросов. startupLoadingInterceptor включён перед auth interceptor, чтобы дождаться полной цепочки обработки. Заставка снимается после afterNextRender и двух browser frames; преждевременный выход по первой навигации и fallback 8s удалены. Ошибка остаётся на заставке с повторным запуском.
+- Страница Библии отмечает готовность после первой главы/стиха; пустые переводы/книги не блокируют пустой интерфейс. Оригинальные несвязанные правки навигации сохранены.
+- animate.leave растворяет заставку 900ms. Только MAIN window получает заставку и явную загрузку списков справочников; casting исключён по preload window type и маршруту.
+- Итоговая видимость фона 30%, brightness 0.85, blur 4px. Overlay/screen подход отменён: месячный и ambient слои снова ПОД интерфейсом. Только подложки списков получают alpha через operator-panel CSS variables. Превью проекции непрозрачно и не меняет цвета; общие theme selectors списка вынесены через @at-root (раньше компилировались в недостижимый .list-search html...).
+- Мгновенный встроенный JPEG preview атласа 192x144, 4949 bytes, blur 16px. Основной PNG декодируется один раз сервисом и заменяет preview за 600ms; при сбое остаётся миниатюра. Генератор: tools/prepare-seasonal-preview.mjs.
+- Проверки: ngc --noEmit (включая TS и шаблоны), SCSS, 8 focused Jest tests. В изолированном Edge preview при включении wallpaper пиксель непрозрачного casting-preview сохранил RGB [50,37,59], фон виден через список. Полный Electron запуск/сборка не выполнялись.
+
+### Исправление первого входа в Библию после старта на песнях
+- В живом dev renderer подтверждён рассинхрон: dropdown формы содержит перевод, но Bible state.selectedTranslate отсутствует и books=[] после reload на Песни2 и перехода в Библию.
+- Начальная установка перевода теперь patchValue(..., emitEvent:false) + явный selectTranslate после регистрации lazy providers. Временный disableFormEmitChange для синхронизации пути больше не может проглотить этот выбор; обычное ручное изменение перевода сохраняет прежний поток.
+- StartupReadinessService ждёт данные и для songs-feature. SongPage сообщает готовность после загрузки первой песни и восстановления её настроек (либо после получения пустого списка); навигация сама не завершает заставку.
+- Проверено в уже запущенном Electron dev через inspector: reload /main/songs-feature/pixi/songs -> 3 справочника, 3300 песен, первая песня; переход /main/bible-feature/bible -> 66 книг, книга 1, стих 1, 66 элементов списка. Сборка вручную не запускалась.
+
+### Клавиши презентера для Библии
+- Причина: operator BiblePage обрабатывал только ArrowUp/ArrowDown, Enter/Escape с debounce(100); PageUp/PageDown отсутствовали и в casting handler. Отмена нативной прокрутки в отложенном обработчике не работала своевременно.
+- presenterCommand вынесен из song-feature в common-browser/helpers. Старая song entrypoint сохранена через re-export; единственный общий parser используется обоими разделами.
+- BiblePage синхронно разбирает команды после проверки loading/verse/active-route; PageUp/PageDown, стрелки и Tab навигируют, Enter/Escape сохраняют start/pause. Текстовые поля, modifiers, repeat и уже обработанные события исключаются. Удалён прежний type assertion tuple из заменённого обработчика.
+- Окно Bible casting распознаёт PageUp/PageDown и общие navigation keys через тот же parser, сохраняя navigateLocalVerse и существующий transport.
+- Проверено: tsc --noEmit, 15 Bible tests (presenter + границы глав), 8 прежних song presenter tests. В живом Electron dev синтетические PageDown/PageUp переключили стих 1 -> 2 -> 1, оба события синхронно defaultPrevented=true. Трансляция была на паузе и ради проверки не запускалась; физический пульт не проверялся.

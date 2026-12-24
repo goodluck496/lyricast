@@ -73,6 +73,7 @@ import {
   Pages,
   SidebarService,
   getLanguageFlagUrl,
+  presenterCommand,
 } from '@lyri-cast/common-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BibleApiService } from '@lyri-cast/data-access-bible';
@@ -196,20 +197,15 @@ export class BiblePageComponent implements OnInit, AfterViewInit {
       ),
       tap(() => {
         this.isLoading.set(false);
-        this.loadingStatusService.finishInitialLoading();
       })
     );
   setBooks$ = this.actions$
     .pipe(
       ofType(BibleActions.setBooks),
       delay(0),
-      tap(() => {
-        if (!this.firstLoad) {
-          this.loadingStatusService.finishInitialLoading();
-        }
-      }),
       map((payload, index) => {
         const firstBook = payload.data[0];
+        if (!firstBook) this.loadingStatusService.finishInitialLoading();
         if (firstBook && !this.firstLoad) {
           this.firstLoad = true;
           this.bibleFormGroup.controls.book.setValue({
@@ -336,6 +332,16 @@ export class BiblePageComponent implements OnInit, AfterViewInit {
   }
 
   ngOnInit(): void {
+    // Translation/book metadata arrives before the initial chapter and verse.
+    combineLatest([
+      this.store.select(selectChapterLoading),
+      this.store.select(selectSelectedBibleVerse),
+    ]).pipe(
+      filter(([loading, verse]) => !loading && !!verse),
+      take(1),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(() => this.loadingStatusService.finishInitialLoading());
+
     this.onboardingHelpService.helpRequested$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((context) => {
@@ -380,37 +386,15 @@ export class BiblePageComponent implements OnInit, AfterViewInit {
         e.preventDefault();
       });
 
-    combineLatest([
-      fromEvent<KeyboardEvent>(
-        window /*this.elRef.nativeElement*/,
-        'keydown'
-      ).pipe(takeUntilDestroyed(this.destroyRef), debounceTime(100)),
-    ])
+    fromEvent<KeyboardEvent>(window, 'keydown')
       .pipe(
+        takeUntilDestroyed(this.destroyRef),
         withLatestFrom(
           this.store.select(selectChapterLoading),
           this.store.select(selectSelectedBibleVerse)
-        ),
-        map((data) => data.flat() as [KeyboardEvent, boolean, BibleVerse]),
-        filter(([, loading, verse]) => !loading || !verse),
-        filter(() => this.isActivePage())
+        )
       )
-      .subscribe(([event, , verse]) => {
-        if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
-          this.onNavigateSlide(
-            event.key === 'ArrowDown' ? 'next' : 'prev',
-            verse
-          );
-        }
-
-        if (event.key === 'Enter') {
-          this.onStartCasting();
-        }
-
-        if (event.key === 'Escape') {
-          this.onPauseCasting();
-        }
-      });
+      .subscribe(([event, loading, verse]) => this.onPresenterKey(event, loading, verse));
 
     combineLatest([
       this.store.select(selectSelectedPath),
@@ -435,6 +419,19 @@ export class BiblePageComponent implements OnInit, AfterViewInit {
       });
   }
 
+  onPresenterKey(event: KeyboardEvent, loading: boolean, verse: BibleVerse | null | undefined): void {
+    if (loading || !verse || !this.isActivePage()) return;
+    const command = presenterCommand(event);
+    if (!command || command === 'blackout') return;
+    // Cancel native scrolling/focus synchronously, before any async navigation.
+    event.preventDefault();
+    switch (command) {
+      case 'next': case 'prev': this.onNavigateSlide(command, verse); break;
+      case 'start': this.onStartCasting(); break;
+      case 'pause': this.onPauseCasting(); break;
+    }
+  }
+
   ngAfterViewInit() {
     this.bibleTranslates$
       .pipe(
@@ -444,6 +441,7 @@ export class BiblePageComponent implements OnInit, AfterViewInit {
       .subscribe(([data, currentTranslate]) => {
         this.bibleTranslates = [...data];
         if (!data.length) {
+          this.loadingStatusService.finishInitialLoading();
           return;
         }
 
@@ -472,7 +470,10 @@ export class BiblePageComponent implements OnInit, AfterViewInit {
           this.bibleFormGroup.patchValue({
             translate,
             book: null,
-          });
+          }, { emitEvent: false });
+          // Initial selection must not be dropped by the temporary form-sync guard.
+          // Dispatch explicitly after lazy route providers have been registered.
+          this.store.dispatch(BibleActions.selectTranslate({ translate: translate.baseEntity }));
         }
       });
   }

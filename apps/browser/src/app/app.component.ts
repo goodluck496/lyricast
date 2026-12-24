@@ -2,10 +2,8 @@ import {
   ChangeDetectorRef,
   Component,
   DestroyRef,
-  effect,
   inject,
   OnInit,
-  signal,
 } from '@angular/core';
 import {
   ActivatedRoute,
@@ -27,7 +25,7 @@ import { lyriGrid } from '@lyri-cast/svg-icons/lyri-icons/lyri-grid.icon';
 import { lyriBulletList } from '@lyri-cast/svg-icons/lyri-icons/lyri-bullet-list.icon';
 import { ConfirmationService } from 'primeng/api';
 
-import { filter, map, take } from 'rxjs';
+import { combineLatest, filter, firstValueFrom, forkJoin, from, map, startWith, take } from 'rxjs';
 import { Store } from '@ngrx/store';
 import {
   AppActions,
@@ -45,6 +43,10 @@ import { SplashScreenComponent } from './components/splash-screen/splash-screen.
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AuthOverlayComponent } from './auth/auth-overlay.component';
 import { TourPrimeNgModule } from 'ngx-ui-tour-primeng';
+import { StartupReadinessService } from './startup/startup-readiness.service';
+import { BibleApiService } from '@lyri-cast/data-access-bible';
+import { SongsApiService } from '@lyri-cast/data-access-songs';
+import { AppWindowTypes } from '@lyri-cast/common-electron';
 
 @Component({
   standalone: true,
@@ -79,7 +81,10 @@ export class AppComponent implements OnInit {
   private readonly icons = inject(IconsService);
   private readonly confirmation = inject(ConfirmationService);
 
-  isLoading = signal(true);
+  private readonly startup = inject(StartupReadinessService);
+  private readonly bibleApi = inject(BibleApiService);
+  private readonly songsApi = inject(SongsApiService);
+  readonly isLoading = this.startup.isLoading;
 
   activePage?: MenuItem;
 
@@ -102,19 +107,20 @@ export class AppComponent implements OnInit {
     },
   ];
 
-  isNotCastingPage$ = this.router.events.pipe(
-    filter((route) => route instanceof NavigationEnd),
-    map((data) => !data.url.includes(Pages.CASTING))
-  );
-  $isNotCastingPage = toSignal(this.isNotCastingPage$);
+  private readonly windowTypeReady = this.bridge.windowSrv.electronContext.getWindowType();
+  isNotCastingPage$ = combineLatest([
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+      startWith(this.router.url),
+    ),
+    from(this.windowTypeReady),
+  ]).pipe(map(([url, type]) => type === AppWindowTypes.MAIN && !url.includes(Pages.CASTING)));
+  $isNotCastingPage = toSignal(this.isNotCastingPage$, {
+    initialValue: false,
+  });
 
   constructor() {
-    effect(() => {
-      if (!this.loadingStatusService.isInitialLoading()) {
-        this.isLoading.set(false);
-      }
-    });
-
     this.icons.registerIcons([
       lyriBible,
       lyriControl,
@@ -134,15 +140,7 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit() {
-    // Fallback: if initial data loading never completes (e.g. worker not started),
-    // unblock UI so user can navigate to Settings and see errors.
-    setTimeout(() => {
-      if (this.loadingStatusService.isInitialLoading()) {
-        this.loadingStatusService.finishInitialLoading();
-        this.isLoading.set(false);
-        this.cdr.detectChanges();
-      }
-    }, 8000);
+    // Readiness is driven by completed requests and rendering, never a timeout.
 
     if (this.router.url && this.router.url !== '/') {
       this.snowfall.updateRoute(this.router.url);
@@ -157,6 +155,12 @@ export class AppComponent implements OnInit {
       )
       .subscribe((event: NavigationEnd) => {
         this.snowfall.updateRoute(event.urlAfterRedirects);
+        if (event.urlAfterRedirects !== '/') {
+          this.startup.finishNavigation(
+            event.urlAfterRedirects.includes(Pages.BIBLE_FEATURE)
+            || event.urlAfterRedirects.includes(Pages.SONGS_FEATURE)
+          );
+        }
       });
 
     this.router.events
@@ -167,23 +171,12 @@ export class AppComponent implements OnInit {
         take(1)
       )
       .subscribe((event: NavigationEnd) => {
-        const isBibleFeature = event.urlAfterRedirects.includes(
-          Pages.BIBLE_FEATURE
-        );
-        const isCastingPage = event.urlAfterRedirects.includes(Pages.CASTING);
-
-        if (isCastingPage || !isBibleFeature) {
-          this.isLoading.set(false);
-        }
-
         if (event.urlAfterRedirects === '/') {
           this.onGo();
         }
       });
 
-    this.settingsSrv.init();
-
-    this.userSettings
+    const appearanceReady = this.userSettings
       .loadAndApplyAppearance()
       .then((settings) => {
         if (settings && typeof settings.snowEnabled === 'boolean') {
@@ -211,6 +204,20 @@ export class AppComponent implements OnInit {
       .catch(() => {
         this.snowfall.ensureRunning();
       });
+
+    Promise.all([this.settingsSrv.init(), appearanceReady, document.fonts.ready])
+      .then(() => this.startup.finishSettings())
+      .catch(() => this.startup.fail('Не удалось загрузить настройки приложения. Повторите запуск.'));
+
+    this.windowTypeReady.then(type => {
+      if (type !== AppWindowTypes.MAIN) return;
+      return firstValueFrom(forkJoin({
+        bibles: this.bibleApi.getTranslates(),
+        songs: this.songsApi.getAllSongBooks(),
+      }))
+        .then(() => this.startup.finishDictionaries())
+        .catch(() => this.startup.fail('Не удалось загрузить справочники. Повторите запуск.'));
+    }).catch(() => this.startup.fail('Не удалось определить окно приложения. Повторите запуск.'));
 
     this.store
       .select(selectAppInit)

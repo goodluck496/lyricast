@@ -13,3 +13,16 @@ html.my-app-dark :host {
 html:not(.my-app-dark) :host {
   background-color: #f5f5f5;
 }
+
+.splash-leave {
+  pointer-events: none;
+  animation: splash-dismiss 900ms ease-in-out both;
+}
+
+@keyframes splash-dismiss {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-leave { animation-duration: 1ms; }
+}

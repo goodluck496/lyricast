@@ -8,22 +8,24 @@
   }
 
 // Theme-specific colors for search blocks
+@at-root {
 html.my-app-dark .list-search-block {
-  background: #191919;
+  background: var(--operator-panel-dark-background, #191919);
 }
 
 html:not(.my-app-dark) .list-search-block {
-  background: #ffffff;
+  background: var(--operator-panel-light-background, #ffffff);
   border: 1px solid #e0e0e0;
 }
 
 html.my-app-dark .list-search-dropdown {
-  background: #191919;
+  background: var(--operator-panel-dark-background, #191919);
 }
 
 html:not(.my-app-dark) .list-search-dropdown {
-  background: #ffffff;
+  background: var(--operator-panel-light-background, #ffffff);
   border-bottom: 1px solid #e0e0e0;
+}
 }
 
   &-block {

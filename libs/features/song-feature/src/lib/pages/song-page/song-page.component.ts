@@ -70,6 +70,7 @@ import {
   OnboardingHelpService,
   CastingAppearanceService,
   DEFAULT_CASTING_APPEARANCE,
+  LoadingStatusService,
   PAGE_CONTAINER_TEMPLATES,
   Pages,
 } from '@lyri-cast/common-browser';
@@ -161,6 +162,7 @@ export class SongPageComponent implements OnInit, AfterViewInit {
   songBooksDict: IUiLyriListItem<ISongBookName>[] = [];
 
   isLoading = signal(false);
+  private readonly loadingStatusService = inject(LoadingStatusService);
 
   songBooks$ = this.songsApiService.getAllSongBooks();
 
@@ -393,6 +395,7 @@ export class SongPageComponent implements OnInit, AfterViewInit {
 
         if (!songs.length) {
           this.songControl.setValue(null);
+          this.loadingStatusService.finishInitialLoading();
           return;
         }
 
@@ -536,9 +539,11 @@ export class SongPageComponent implements OnInit, AfterViewInit {
               this.pendingAutoStartCasting = null;
               this.onStartCasting(true);
             }
+            this.loadingStatusService.finishInitialLoading();
           },
           error: () => {
             this.suppressSongAppearanceSave = false;
+            this.loadingStatusService.finishInitialLoading();
             return;
           },
         });

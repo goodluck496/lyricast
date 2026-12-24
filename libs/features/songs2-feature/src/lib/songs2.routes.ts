@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
 import { provideState, Store } from '@ngrx/store';
-import { SONG_RENDERER_CONFIG, Pages } from '@lyri-cast/common-browser';
+import { SONG_RENDERER_CONFIG, Pages, songVersionGuard } from '@lyri-cast/common-browser';
 import {
   SongActions,
   SongActionsEnum,
@@ -31,6 +31,7 @@ export const songs2Routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: Pages.SONGS },
       {
         path: Pages.SONGS,
+        canActivate: [songVersionGuard(true)],
         loadComponent: () =>
           import('@lyri-cast/song-feature').then((m) => m.SongPageComponent),
         resolve: [

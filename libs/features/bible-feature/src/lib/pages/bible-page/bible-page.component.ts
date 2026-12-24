@@ -576,28 +576,15 @@ export class BiblePageComponent implements OnInit, AfterViewInit {
 
   onNavigateSlide(dir: 'prev' | 'next', selectedVerse: BibleVerse) {
     this.store.dispatch(BibleActions.resetVersesRange());
-    if (dir === 'prev' && selectedVerse.prev) {
-      if (selectedVerse.prev.chapterChanged || selectedVerse.prev.bookChanged) {
-        this.store.dispatch(
-          BibleActions.changePath({ path: selectedVerse.prev.path })
-        );
-        this.onStartCasting();
-      } else {
-        this.store.dispatch(
-          BibleActions.selectPrevOrNextVerse(selectedVerse.prev)
-        );
-      }
-    } else if (dir === 'next' && selectedVerse.next) {
-      if (selectedVerse.next.chapterChanged || selectedVerse.next.bookChanged) {
-        this.store.dispatch(
-          BibleActions.changePath({ path: selectedVerse.next.path })
-        );
-        this.onStartCasting();
-      } else {
-        this.store.dispatch(
-          BibleActions.selectPrevOrNextVerse(selectedVerse.next)
-        );
-      }
+    const target = dir === 'prev' ? selectedVerse.prev : selectedVerse.next;
+    if (!target) return;
+    if (target.chapterChanged || target.bookChanged ||
+      target.chapterId !== selectedVerse.chapterId || target.bookId !== selectedVerse.bookId) {
+      // The existing auto-start subscription waits for this exact verse and path.
+      this.store.dispatch(BibleActions.requestAutoStartCasting({ path: target.path }));
+      this.store.dispatch(BibleActions.changePath({ path: target.path }));
+    } else {
+      this.store.dispatch(BibleActions.selectPrevOrNextVerse(target));
     }
   }
 }

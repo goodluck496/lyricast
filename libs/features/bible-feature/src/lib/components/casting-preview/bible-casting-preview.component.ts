@@ -299,6 +299,9 @@ export class BibleCastingPreviewComponent implements OnDestroy, AfterViewInit {
     const range = this.contextRange();
     return !!range && range.from !== range.to;
   });
+  readonly contextReservedLines = computed(() =>
+    this.appearance().bibleVerseContextEnabled !== false && !this.multipleContext() ? 2 : 0
+  );
   readonly contextContents = computed(() =>
     this.castingProcess() && !this.castingPaused()
       ? this.castingNavigate()?.contextContent ??

@@ -1,5 +1,6 @@
 <p-tabs [scrollable]="true" [(value)]="activeTab" class="settings-tabs">
   <p-tablist>
+    <p-tab [value]="5">Общие</p-tab>
     <p-tab [value]="0">Выбор экрана</p-tab>
     <p-tab [value]="1">Обновления</p-tab>
     <p-tab [value]="2">Файлы презентаций</p-tab>
@@ -7,6 +8,18 @@
     <p-tab [value]="4">Справочники</p-tab>
   </p-tablist>
   <p-tabpanels>
+    <p-tabpanel [value]="5">
+      <div class="settings__field">
+        <div class="settings__field-options">
+          <label for="songsVersionToggle" class="settings__field-label">Версия песен</label>
+          <p-toggleButton inputId="songsVersionToggle"
+            [ngModel]="userSettings.newSongsEnabled()"
+            (ngModelChange)="userSettings.setNewSongsEnabled($event)"
+            onLabel="Новая" offLabel="Старая" />
+        </div>
+        <p>В меню доступен только выбранный раздел: «Песни» или «Песни2».</p>
+      </div>
+    </p-tabpanel>
     <p-tabpanel [value]="0">
       <div class="settings__monitors-header flex justify-between items-center mb-4">
         <div>

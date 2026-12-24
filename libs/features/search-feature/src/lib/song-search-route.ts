@@ -9,6 +9,6 @@ export function activeSongSearchPath(url: string): string[] | null {
   return route ? [...route] : null;
 }
 
-export function songSearchDestination(url: string): string[] {
-  return activeSongSearchPath(url) ?? [...htmlSongPath];
+export function songSearchDestination(url: string, newSongsEnabled = false): string[] {
+  return activeSongSearchPath(url) ?? [...(newSongsEnabled ? pixiSongPath : htmlSongPath)];
 }

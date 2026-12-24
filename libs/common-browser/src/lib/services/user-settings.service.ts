@@ -1,4 +1,5 @@
-import { inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { Pages } from '../pages.types';
 import type { AmbientBackgroundPresetId } from './ambient-background.service';
 import { WindowService } from './window.service';
 
@@ -13,8 +14,27 @@ export type UserAppearanceSettings = {
 @Injectable({ providedIn: 'root' })
 export class UserSettingsService {
   private windowSrv = inject(WindowService);
+  private loading?: Promise<UserAppearanceSettings | null>;
+  private saving = Promise.resolve();
+  private songsChoiceChanged = false;
+  private readonly newSongs = signal(this.readNewSongsPreference());
+  readonly newSongsEnabled = this.newSongs.asReadonly();
+  readonly songsPagePath = computed(() => this.newSongsEnabled()
+    ? [Pages.MAIN, Pages.SONGS_FEATURE, 'pixi', Pages.SONGS]
+    : [Pages.MAIN, Pages.SONGS_FEATURE, Pages.SONGS]);
 
-  async loadAndApplyAppearance(): Promise<UserAppearanceSettings | null> {
+  setNewSongsEnabled(enabled: boolean): Promise<void> {
+    this.songsChoiceChanged = true;
+    this.newSongs.set(enabled);
+    this.cacheNewSongsPreference(enabled);
+    return this.saveSnapshot({ newSongsEnabled: enabled });
+  }
+
+  loadAndApplyAppearance(): Promise<UserAppearanceSettings | null> {
+    return this.loading ??= this.loadAppearance().finally(() => { this.loading = undefined; });
+  }
+
+  private async loadAppearance(): Promise<UserAppearanceSettings | null> {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
       return null;
     }
@@ -28,6 +48,11 @@ export class UserSettingsService {
 
     if (!loaded || typeof loaded !== 'object') {
       return null;
+    }
+
+    if ('newSongsEnabled' in loaded && typeof loaded.newSongsEnabled === 'boolean' && !this.songsChoiceChanged) {
+      this.newSongs.set(loaded.newSongsEnabled);
+      this.cacheNewSongsPreference(loaded.newSongsEnabled);
     }
 
     const s = loaded as any;
@@ -102,7 +127,21 @@ export class UserSettingsService {
     ambientBackgroundEnabled: boolean;
     ambientBackgroundPreset: AmbientBackgroundPresetId;
   }): Promise<void> {
-    try {
+    return this.saveSnapshot(settings);
+  }
+
+  private readNewSongsPreference(): boolean {
+    try { return localStorage.getItem('lyricast.newSongsEnabled') === 'true'; }
+    catch { return false; }
+  }
+
+  private cacheNewSongsPreference(enabled: boolean): void {
+    try { localStorage.setItem('lyricast.newSongsEnabled', String(enabled)); }
+    catch { /* Electron settings remain the persistent source. */ }
+  }
+
+  private saveSnapshot(settings: object): Promise<void> {
+    this.saving = this.saving.then(async () => {
       const existingRaw =
         (await this.windowSrv.electronContext.loadUserSettings());
       const existing =
@@ -113,8 +152,7 @@ export class UserSettingsService {
         ...existing,
         ...settings,
       });
-    } catch {
-      // ignore persistence errors
-    }
+    }).catch(() => { /* Keep the local preference if Electron storage is unavailable. */ });
+    return this.saving;
   }
 }

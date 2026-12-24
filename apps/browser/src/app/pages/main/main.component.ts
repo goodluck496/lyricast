@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
+  computed,
   Component,
   DestroyRef,
   HostListener,
@@ -26,6 +27,7 @@ import {
   PAGE_CONTAINER_TEMPLATES,
   Pages,
   PageTitlesMap,
+  UserSettingsService,
 } from '@lyri-cast/common-browser';
 import { HttpClient } from '@angular/common/http';
 import { BASE_API_TOKEN } from '@lyri-cast/common';
@@ -186,7 +188,8 @@ export class MainComponent implements OnInit {
     },
   ];
 
-  pages: MenuItem[] = [
+  private readonly userSettings = inject(UserSettingsService);
+  readonly pages = computed<MenuItem[]>(() => [
     {
       routerLink: ['./', Pages.BIBLE_FEATURE, Pages.BIBLE],
       label: PageTitlesMap.get(Pages.BIBLE) ?? Pages.BIBLE,
@@ -194,15 +197,12 @@ export class MainComponent implements OnInit {
       visible: true,
     },
     {
-      routerLink: ['./', Pages.SONGS_FEATURE, Pages.SONGS],
-      label: PageTitlesMap.get(Pages.SONGS) ?? Pages.SONGS,
+      routerLink: ['./', ...this.userSettings.songsPagePath().slice(1)],
+      label: this.userSettings.newSongsEnabled() ? 'Песни2' : (PageTitlesMap.get(Pages.SONGS) ?? Pages.SONGS),
       // icon: 'pi-volume-up'
       icon: 'song_lyrics',
+      tourAnchorId: this.menuAnchors.songs,
       visible: true,
-    },
-    {
-      routerLink: ['./', Pages.SONGS_FEATURE, 'pixi', Pages.SONGS],
-      label: 'Песни2', tourAnchorId: 'menu:songs-pixi', icon: 'song_lyrics', visible: true,
     },
     {
       routerLink: ['./', Pages.FREE_SLIDE_FEATURE, FreeSlidePages.MAIN],
@@ -235,7 +235,7 @@ export class MainComponent implements OnInit {
       icon: 'opened_book',
       visible: false,
     },
-  ];
+  ]);
 
   getMenuAnchorId(page: MenuItem): string | null {
     if (page.tourAnchorId) return page.tourAnchorId;

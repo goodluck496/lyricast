@@ -1,4 +1,5 @@
 import { songSearchDestination } from '../../song-search-route';
+import { UserSettingsService } from '@lyri-cast/common-browser';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -59,6 +60,7 @@ export class SongSearchResultComponent {
   searchSrv = inject(SongSearchService);
   store = inject(Store);
   router = inject(Router);
+  private readonly userSettings = inject(UserSettingsService);
 
   isLoading = this.searchSrv.isLoading;
 
@@ -91,7 +93,7 @@ export class SongSearchResultComponent {
     );
 
   async onSelectSearchElement(value: ISongForSearch) {
-    const songPagePath = songSearchDestination(this.router.url);
+    const songPagePath = songSearchDestination(this.router.url, this.userSettings.newSongsEnabled());
     const isSongPage = this.router.isActive(songPagePath.join('/'), {
       paths: 'exact',
       queryParams: 'exact',
@@ -112,7 +114,7 @@ export class SongSearchResultComponent {
 
   async onPlaySearchElement(event: MouseEvent, value: ISongForSearch) {
     event.stopPropagation();
-    const songPagePath = songSearchDestination(this.router.url);
+    const songPagePath = songSearchDestination(this.router.url, this.userSettings.newSongsEnabled());
     const isSongPage = this.router.isActive(songPagePath.join('/'), {
       paths: 'exact',
       queryParams: 'exact',

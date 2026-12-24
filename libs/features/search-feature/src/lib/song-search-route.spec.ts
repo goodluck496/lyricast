@@ -16,6 +16,10 @@ import { activeSongSearchPath, songSearchDestination } from './song-search-route
 import { SongActions, SongActionsEnum } from '@lyri-cast/song-store';
 
 describe('Global search on Pixi songs', () => {
+  it('uses the selected version when opening songs from another section', () => {
+    expect(songSearchDestination('/main/bible-feature/bible', true)).toEqual(['main', 'songs-feature', 'pixi', 'songs']);
+    expect(songSearchDestination('/main/bible-feature/bible', false)).toEqual(['main', 'songs-feature', 'songs']);
+  });
   const router = { url: '/main/songs-feature/pixi/songs', events: new Subject(),
     isActive: jest.fn((path: string) => `/${path}` === router.url), navigate: jest.fn().mockResolvedValue(true) };
   const search = jest.fn(() => of([]));

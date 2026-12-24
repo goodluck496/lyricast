@@ -143,15 +143,10 @@ export class BiblePageEffects implements BaseEffectsWithBridgeInterface {
           );
         }
 
-        this.store.dispatch(BibleActions.selectBook({ book: book }));
+        this.store.dispatch(BibleActions.selectBook({ book }));
+        return { book };
       }),
-      switchMap(() =>
-        this.actions$.pipe(
-          ofType(BibleActions.selectBook),
-          take(1),
-          withLatestFrom(this.store.select(selectSelectedPath))
-        )
-      ),
+      withLatestFrom(this.store.select(selectSelectedPath)),
       tap(([bookData, path]) => {
         const book = bookData.book;
         const chapterId = path[1];

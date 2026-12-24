@@ -1,4 +1,6 @@
-import { InjectionToken } from '@angular/core';
+import { inject, InjectionToken } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { UserSettingsService } from './services/user-settings.service';
 import { Pages } from './pages.types';
 
 export interface SongRendererConfig {
@@ -26,4 +28,15 @@ export function isSongRendererRoute(
 
 export function songPagePath(config: SongRendererConfig): string[] {
   return [Pages.MAIN, ...config.castingFeaturePath.split('/'), Pages.SONGS];
+}
+
+export function songVersionGuard(pixi: boolean): CanActivateFn {
+  return async (route) => {
+    const settings = inject(UserSettingsService);
+    const router = inject(Router);
+    await settings.loadAndApplyAppearance();
+    return settings.newSongsEnabled() === pixi
+      ? true
+      : router.createUrlTree(settings.songsPagePath(), { queryParams: route.queryParams, fragment: route.fragment ?? undefined });
+  };
 }

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { Pages, SidebarService } from '@lyri-cast/common-browser';
+import { Pages, SidebarService, songVersionGuard } from '@lyri-cast/common-browser';
 import { provideState, Store } from '@ngrx/store';
 import {
   SongActions,
@@ -24,6 +24,7 @@ export const SongFeatureRoutes: Routes = [
   },
   {
     path: Pages.SONGS,
+    canActivate: [songVersionGuard(false)],
     loadComponent: () =>
       import('./lib/pages/song-page/song-page.component').then(
         (p) => p.SongPageComponent

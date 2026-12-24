@@ -23,6 +23,7 @@ export class LyriFitTextDirective implements OnChanges, AfterViewInit {
   @Input() fontFamily?: string; // Trigger refit when font family changes
   @Input() virtualWidth?: number; // Virtual coordinate width for scaling
   @Input() virtualHeight?: number; // Virtual coordinate height for scaling
+  @Input() reservedLines = 0; // Additional same-size lines outside the measured current text.
   private el = inject(ElementRef);
   private zone = inject(NgZone);
   private resizeObserver: ResizeObserver | null = null;
@@ -82,7 +83,8 @@ export class LyriFitTextDirective implements OnChanges, AfterViewInit {
       changes['minFontSize'] ||
       changes['fontFamily'] ||
       changes['virtualWidth'] ||
-      changes['virtualHeight']
+      changes['virtualHeight'] ||
+      changes['reservedLines']
     ) {
       this.fit();
     }
@@ -164,6 +166,9 @@ export class LyriFitTextDirective implements OnChanges, AfterViewInit {
     const fontStyle = computedStyle.fontStyle || 'normal';
     const text =
       (el.querySelector('[data-fit-current]') ?? el).textContent || '';
+    const reservedLines = Number.isFinite(this.reservedLines)
+      ? Math.max(0, Math.floor(this.reservedLines))
+      : 0;
 
     // Accounts for paddings and margins safely
     const padding = 16;
@@ -174,7 +179,7 @@ export class LyriFitTextDirective implements OnChanges, AfterViewInit {
 
     // Check if the text fits at max font size first (passing font-weight and font-style to match DOM styling perfectly)
     ctx.font = `${fontStyle} ${fontWeight} ${this.maxFontSize}px ${fontFamily}`;
-    if (this.doesTextFit(ctx, text, this.maxFontSize, maxWidth, maxHeight)) {
+    if (this.doesTextFit(ctx, text, this.maxFontSize, maxWidth, maxHeight, reservedLines)) {
       const optimalSize = this.maxFontSize;
       const finalSize = useVirtual ? optimalSize * widthScale : optimalSize;
       el.style.fontSize = `${finalSize}px`;
@@ -190,7 +195,7 @@ export class LyriFitTextDirective implements OnChanges, AfterViewInit {
       const mid = Math.floor((low + high) / 2);
       ctx.font = `${fontStyle} ${fontWeight} ${mid}px ${fontFamily}`;
 
-      if (this.doesTextFit(ctx, text, mid, maxWidth, maxHeight)) {
+      if (this.doesTextFit(ctx, text, mid, maxWidth, maxHeight, reservedLines)) {
          optimal = mid;
          low = mid + 1; // Fits, try larger size
       } else {
@@ -211,7 +216,8 @@ export class LyriFitTextDirective implements OnChanges, AfterViewInit {
     text: string,
     fontSize: number,
     maxWidth: number,
-    maxHeight: number
+    maxHeight: number,
+    reservedLines: number
   ): boolean {
     const words = text.trim().split(/\s+/);
     if (words.length === 0 || !text) return true;
@@ -247,7 +253,7 @@ export class LyriFitTextDirective implements OnChanges, AfterViewInit {
 
     // Standard Bible text line-height is around 1.35
     const lineHeight = fontSize * 1.35;
-    const totalHeight = linesCount * lineHeight;
+    const totalHeight = (linesCount + reservedLines) * lineHeight;
 
     return totalHeight <= maxHeight;
   }

@@ -29,6 +29,7 @@ import { ensureBiblesUnpacked } from './bibles-assets';
 import { migrateUserDataFromOldLocations } from './user-data-migration';
 import * as fs from 'fs';
 import { NdiBroadcasterService } from './ndi/ndi.service';
+import { configureMainWindowChrome } from './main-window-chrome';
 
 export const DEFAULT_WEB_PREF = {
   contextIsolation: true,
@@ -442,10 +443,12 @@ export default class App {
     const height = Math.max(720, workAreaSize.height || 720);
 
     const windowType = AppWindowTypes.MAIN;
+    const customChrome = !App.isDevelopmentMode();
     App.createWindow(windowType, {
       width: width,
       height: height,
       show: false,
+      frame: !customChrome,
       icon: join(
         __dirname,
         '..',
@@ -501,11 +504,15 @@ export default class App {
       });
     });
 
-    // App.mainWindow.setMenu(null);
-    App.openedWindows[windowType].center();
+    if (!customChrome) {
+      App.openedWindows[windowType].center();
+    }
 
     // if main window is ready to show, close the splash window and show the main window
     App.openedWindows[windowType].once(ElectronAppEvents.READY_TO_SHOW, () => {
+      if (customChrome) {
+        configureMainWindowChrome(App.openedWindows[windowType]);
+      }
       App.openedWindows[windowType].show();
     });
 

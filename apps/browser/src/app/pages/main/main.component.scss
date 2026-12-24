@@ -29,6 +29,14 @@
     z-index: 0;
   }
 
+  &__wrapper--custom-chrome &__sidebar {
+    padding-top: 30px;
+  }
+
+  &__wrapper--custom-chrome &__content--without-sidebar &__header {
+    padding-right: 92px;
+  }
+
   &__monthly-background {
     z-index: 0;
     --monthly-brightness: 0.85;

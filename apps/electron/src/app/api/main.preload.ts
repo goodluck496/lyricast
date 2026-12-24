@@ -21,6 +21,9 @@ contextBridge.exposeInMainWorld('startLyricastNdiAudioCapture', startNdiAudioCap
 contextBridge.exposeInMainWorld('electron', {
   getWindowType: () => ipcRenderer.invoke(ElectronActionEvents.GET_WINDOW_TYPE),
   getWindowChannel: () => ipcRenderer.invoke('GET_WINDOW_CHANNEL'),
+  getMainWindowChrome: () => ipcRenderer.invoke(ElectronActionEvents.GET_MAIN_WINDOW_CHROME),
+  minimizeMainWindow: () => ipcRenderer.send(ElectronActionEvents.MINIMIZE_MAIN_WINDOW),
+  closeMainWindow: () => ipcRenderer.send(ElectronActionEvents.CLOSE_MAIN_WINDOW),
   getAppVersion: () => ipcRenderer.invoke(ElectronActionEvents.GET_APP_VERSION),
   platform: process.platform,
   openWindow: (arg: OpenWindowArgs) =>

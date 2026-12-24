@@ -47,6 +47,8 @@ import { StartupReadinessService } from './startup/startup-readiness.service';
 import { BibleApiService } from '@lyri-cast/data-access-bible';
 import { SongsApiService } from '@lyri-cast/data-access-songs';
 import { AppWindowTypes } from '@lyri-cast/common-electron';
+import { ButtonDirective } from 'primeng/button';
+import { WindowChromeService } from './window-chrome.service';
 
 @Component({
   standalone: true,
@@ -57,6 +59,7 @@ import { AppWindowTypes } from '@lyri-cast/common-electron';
     Toast,
     ExportNotificationsComponent,
     TourPrimeNgModule,
+    ButtonDirective,
   ],
   selector: 'lyri-root',
   templateUrl: './app.component.html',
@@ -72,6 +75,7 @@ export class AppComponent implements OnInit {
   snowfall = inject(SnowfallManager);
   ambientBackground = inject(AmbientBackgroundManager);
   userSettings = inject(UserSettingsService);
+  readonly windowChrome = inject(WindowChromeService);
 
   cdr = inject(ChangeDetectorRef);
   route = inject(ActivatedRoute);

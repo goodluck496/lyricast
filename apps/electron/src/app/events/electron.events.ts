@@ -24,6 +24,9 @@ import {
   OpenWindowArgs,
 } from '@lyri-cast/common-electron';
 import App, { DEFAULT_WEB_PREF } from '../app';
+import { registerMainWindowChromeEvents } from './main-window-chrome.events';
+
+registerMainWindowChromeEvents();
 
 export default class ElectronEvents {
   static bootstrapElectronEvents(): Electron.IpcMain {

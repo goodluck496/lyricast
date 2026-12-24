@@ -19,6 +19,29 @@ html:not(.my-app-dark) :host {
   animation: splash-dismiss 900ms ease-in-out both;
 }
 
+.window-controls {
+  position: fixed;
+  top: 0;
+  right: 0;
+  display: flex;
+  height: 28px;
+  z-index: 10010;
+  -webkit-app-region: no-drag;
+
+  &__button {
+    width: 42px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    color: var(--p-text-color, #f1f5f9);
+    background: var(--p-content-background, #151b24);
+
+    &:hover { background: var(--p-content-hover-background, #334155); }
+    &--close:hover { color: #fff; background: #c42b1c; }
+  }
+}
+
 @keyframes splash-dismiss {
   to { opacity: 0; }
 }

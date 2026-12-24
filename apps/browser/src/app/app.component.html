@@ -2,6 +2,17 @@
   <lyri-splash-screen animate.leave="splash-leave" />
 }
 
+@if (windowChrome.enabled()) {
+  <div class="window-controls" role="group" aria-label="Управление окном">
+    <button pButton type="button" icon="pi pi-minus" [text]="true" severity="secondary"
+      class="window-controls__button" aria-label="Свернуть" title="Свернуть"
+      (click)="windowChrome.minimize()"></button>
+    <button pButton type="button" icon="pi pi-times" [text]="true" severity="secondary"
+      class="window-controls__button window-controls__button--close" aria-label="Закрыть" title="Закрыть"
+      (click)="windowChrome.close()"></button>
+  </div>
+}
+
 <router-outlet></router-outlet>
 
 <p-toast></p-toast>

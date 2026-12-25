@@ -2,7 +2,9 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  computed,
   DestroyRef,
+  effect,
   inject,
   OnDestroy,
   OnInit,
@@ -13,9 +15,13 @@ import { NavigationStart, RouteReuseStrategy, Router } from '@angular/router';
 import {
   AmbientBackgroundManager,
   AmbientBackgroundPresetId,
+  AppLanguage,
+  AppLanguageOption,
   AppUpdateService,
   AuthStorageService,
+  I18nService,
   SettingsService,
+  TranslatePipe,
   UserSettingsService,
   WindowService,
 } from '@lyri-cast/common-browser';
@@ -73,6 +79,7 @@ import { BibleDictionariesManagerComponent } from '../../components/bible-dictio
     TooltipModule,
     DialogModule,
     SliderModule,
+    TranslatePipe,
     SongDictionariesManagerComponent,
     BibleDictionariesManagerComponent,
   ],
@@ -93,6 +100,28 @@ export class SettingsComponent implements OnInit, OnDestroy {
   confirmSrv = inject(ConfirmationService);
   readonly authStorage = inject(AuthStorageService);
   readonly appUpdateService = inject(AppUpdateService);
+  readonly i18n = inject(I18nService);
+
+  readonly languageOptions: AppLanguageOption[] = [...this.i18n.languages];
+  readonly selectedLanguageOption = computed(() =>
+    this.languageOptions.find((option) => option.code === this.i18n.language())
+  );
+  readonly songsVersionHintParams = computed(() => ({
+    songs: this.i18n.t('nav.songs'),
+    songsNew: this.i18n.t('nav.songsNew'),
+  }));
+
+  constructor() {
+    effect(() => {
+      this.i18n.language();
+      this.cdr.markForCheck();
+    });
+  }
+
+  onLanguageChange(language: AppLanguage): void {
+    void this.i18n.setLanguage(language);
+    this.cdr.markForCheck();
+  }
 
   activeTab = 0;
   isLoggingInGoogle = false;
@@ -112,13 +141,13 @@ export class SettingsComponent implements OnInit, OnDestroy {
   ndiAdaptiveFps = false;
   ndiProfile: (typeof NDI_PROFILES)[number] | null = null;
 
-  readonly ndiProfileOptions = [
+  readonly ndiProfileOptions = computed(() => [
     ...NDI_PROFILES.map((profile) => ({
       label: `${profile.label} · ${profile.resolution} · ${profile.fps} FPS`,
       value: profile,
     })),
-    { label: 'Пользовательский', value: null },
-  ];
+    { label: this.i18n.t('settings.displays.ndiDialog.customProfile'), value: null },
+  ]);
 
   readonly ndiResolutionOptions = Object.entries(NDI_RESOLUTIONS).map(
     ([value, size]) => ({ value, label: `${value} (${size.width} × ${size.height})` })
@@ -158,33 +187,42 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
-  readonly roleOptions = [
-    { label: 'Основной зал', value: 'main' as OutputRole },
-    { label: 'Суфлер (Сцена)', value: 'stage' as OutputRole },
-    { label: '2-й перевод Библии', value: 'secondary_bible' as OutputRole },
-    { label: 'OBS Титры / Lower-Third', value: 'lower_third' as OutputRole },
-  ];
+  readonly roleOptions = computed<
+    Array<{ label: string; value: OutputRole }>
+  >(() => [
+    { label: this.i18n.t('settings.displays.roles.main'), value: 'main' },
+    { label: this.i18n.t('settings.displays.roles.stage'), value: 'stage' },
+    {
+      label: this.i18n.t('settings.displays.roles.secondaryBible'),
+      value: 'secondary_bible',
+    },
+    {
+      label: this.i18n.t('settings.displays.roles.lowerThird'),
+      value: 'lower_third',
+    },
+  ]);
 
-  readonly targetTypeOptions = [
-    { label: 'Физический экран', value: 'display' as OutputTargetType },
-    { label: 'NDI-вещание (по сети)', value: 'ndi' as OutputTargetType },
-    { label: 'OBS Browser Source', value: 'obs_web' as OutputTargetType },
-  ];
-
-  get availableTargetTypeOptions() {
-    return [
-      { label: 'Физический экран', value: 'display' as OutputTargetType },
-      { label: 'NDI-вещание (по сети)', value: 'ndi' as OutputTargetType },
-      { label: 'OBS Browser Source', value: 'obs_web' as OutputTargetType },
-      ...(this.emulationMode
-        ? [{ label: 'Окно эмуляции', value: 'emulated' as OutputTargetType }]
-        : []),
+  get availableTargetTypeOptions(): Array<{
+    label: string;
+    value: OutputTargetType;
+  }> {
+    const base: Array<{ label: string; value: OutputTargetType }> = [
+      { label: this.i18n.t('settings.displays.targets.display'), value: 'display' },
+      { label: this.i18n.t('settings.displays.targets.ndi'), value: 'ndi' },
+      { label: this.i18n.t('settings.displays.targets.obsWeb'), value: 'obs_web' },
     ];
+    if (this.emulationMode) {
+      base.push({
+        label: this.i18n.t('settings.displays.targets.emulated'),
+        value: 'emulated',
+      });
+    }
+    return base;
   }
 
   get displaySelectOptions() {
     return this.displays.map((d, index) => ({
-      label: `${d.label || 'Экран ' + (index + 1)} (${d.bounds.width}x${d.bounds.height}${d.primary ? ' - Основной' : ''})`,
+      label: `${d.label || this.i18n.t('settings.displays.screenFallback', { index: index + 1 })} (${d.bounds.width}x${d.bounds.height}${d.primary ? ' - ' + this.i18n.t('settings.displays.primarySuffix') : ''})`,
       value: d.id,
     }));
   }
@@ -268,30 +306,34 @@ export class SettingsComponent implements OnInit, OnDestroy {
         case 'initialized':
         case 'checking-for-update':
           this.updateInProgress = true;
-          this.updateLabel = 'Проверка обновлений...';
+          this.updateLabel = this.i18n.t('settings.updates.checking');
           break;
         case 'update-available':
           this.updateInProgress = true;
-          this.updateLabel = `Доступна версия ${s.version}`;
+          this.updateLabel = this.i18n.t('settings.updates.versionAvailable', {
+            version: s.version ?? '',
+          });
           break;
         case 'download-progress':
           this.updateInProgress = true;
           this.updatePercent = s.percent ?? 0;
-          this.updateLabel = `Загрузка: ${this.updatePercent}%`;
+          this.updateLabel = this.i18n.t('settings.updates.downloading', {
+            percent: this.updatePercent,
+          });
           break;
         case 'update-downloaded':
           this.updateInProgress = false;
           this.updatePercent = 100;
-          this.updateLabel = 'Обновление скачано';
+          this.updateLabel = this.i18n.t('settings.updates.downloaded');
           break;
         case 'update-not-available':
           this.updateInProgress = false;
           this.updatePercent = 0;
-          this.updateLabel = 'Обновлений нет';
+          this.updateLabel = this.i18n.t('settings.updates.upToDate');
           break;
         case 'error':
           this.updateInProgress = false;
-          this.updateLabel = 'Ошибка обновления';
+          this.updateLabel = this.i18n.t('settings.updates.error');
           break;
       }
       this.cdr.detectChanges();
@@ -455,7 +497,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     const newId = `channel-${Date.now().toString(36)}`;
     await this.settingsSrv.addChannel({
       id: newId,
-      name: `Экран ${nextIdx}`,
+      name: this.i18n.t('settings.displays.defaultChannelName', { index: nextIdx }),
       role: 'stage',
       targetType: 'display',
       displayId: this.displays[0]?.id,
@@ -578,11 +620,14 @@ export class SettingsComponent implements OnInit, OnDestroy {
         } else {
           this.googleAuthError =
             res.error === 'blocked'
-              ? 'Пользователь заблокирован администратором'
-              : (res.error || 'Ошибка входа через Google');
+              ? this.i18n.t('settings.dictionaries.userBlocked')
+              : (res.error || this.i18n.t('settings.dictionaries.googleAuthError'));
         }
       } catch (e: unknown) {
-        this.googleAuthError = e instanceof Error ? e.message : 'Не удалось выполнить вход';
+        this.googleAuthError =
+          e instanceof Error
+            ? e.message
+            : this.i18n.t('settings.dictionaries.signInFailed');
       } finally {
         this.isLoggingInGoogle = false;
         this.cdr.detectChanges();

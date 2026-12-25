@@ -1,5 +1,13 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { BehaviorSubject, of, switchMap, tap } from 'rxjs';
+import {
+  BehaviorSubject,
+  catchError,
+  distinctUntilChanged,
+  finalize,
+  of,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { BibleSearchDto, BibleTranslateShort } from '@lyri-cast/entities';
 import { BibleApiService } from '@lyri-cast/data-access-bible';
 
@@ -20,8 +28,18 @@ export class BibleSearchService {
     sections: [],
   });
 
+  private lastResolvedSearchKey: string | null = null;
+  private activeRequestId = 0;
+
+  private buildSearchKey(translateKey: string, query: string): string {
+    return `${translateKey}::${query}`;
+  }
+
   public search(query: string, translate?: BibleTranslateShort | null) {
     if (!query.length) {
+      this.activeRequestId += 1;
+      this.lastResolvedSearchKey = null;
+      this.isLoading.set(false);
       const data: BibleSearchDto = { search: '', sections: [] };
 
       this.searchResult$.next(data);
@@ -31,23 +49,57 @@ export class BibleSearchService {
     const translate$ = translate
       ? of(translate)
       : this.store.select(selectOptionalBibleTranslate);
-    this.isLoading.set(true);
-
-    if (this.searchResult$.value.search === query) {
-      this.isLoading.set(false);
-      return this.searchResult$.asObservable();
-    }
 
     return translate$.pipe(
       filterEmpty(),
-      switchMap((translate) => {
-        return this.apiSrv.search(translate, {
-          query,
-        });
-      }),
-      tap((v) => {
-        this.searchResult$.next(v);
-        this.isLoading.set(false);
+      distinctUntilChanged(
+        (prev, curr) => prev.keyForSearch === curr.keyForSearch
+      ),
+      switchMap((resolvedTranslate) => {
+        const searchKey = this.buildSearchKey(
+          resolvedTranslate.keyForSearch,
+          query
+        );
+
+        if (this.lastResolvedSearchKey === searchKey) {
+          this.isLoading.set(false);
+          return of(this.searchResult$.value);
+        }
+
+        const requestId = ++this.activeRequestId;
+        this.isLoading.set(true);
+
+        return this.apiSrv
+          .search(resolvedTranslate, {
+            query,
+          })
+          .pipe(
+            tap((v) => {
+              if (this.activeRequestId !== requestId) {
+                return;
+              }
+              this.lastResolvedSearchKey = searchKey;
+              this.searchResult$.next(v);
+              this.isLoading.set(false);
+            }),
+            catchError(() => {
+              const emptyResult: BibleSearchDto = {
+                search: query,
+                sections: [],
+              };
+              if (this.activeRequestId === requestId) {
+                this.lastResolvedSearchKey = null;
+                this.searchResult$.next(emptyResult);
+                this.isLoading.set(false);
+              }
+              return of(emptyResult);
+            }),
+            finalize(() => {
+              if (this.activeRequestId === requestId) {
+                this.isLoading.set(false);
+              }
+            })
+          );
       })
     );
   }

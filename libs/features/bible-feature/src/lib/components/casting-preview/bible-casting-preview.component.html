@@ -17,7 +17,7 @@
       }
     </div>
     } @if (previewMode() === 'secondary') {
-    <div class="preview-mode-tag">Отдельный монитор • 100% размер</div>
+    <div class="preview-mode-tag">{{ 'bible.dedicatedPreviewTag' | translate }}</div>
     }
   </div>
   <div class="preview-deck">
@@ -41,7 +41,7 @@
                 <lyri-bible-verse-context
                     [opacityPercent]="appearance().bibleVerseContextOpacityPercent ?? 25"
                     [enabled]="appearance().bibleVerseContextEnabled !== false"
-                  [text]="secondarySlideText() || '— Нет текста —'"
+                  [text]="secondarySlideText() || ('common.noText' | translate)"
                   [verses]="secondaryContextContents()"
                   [number]="selectedBibleVerseForCast()?.number ?? 1"
                   [bookId]="selectedBibleVerseForCast()?.bookId ?? null"

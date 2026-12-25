@@ -26,7 +26,7 @@ import {
   selectSelectedPath,
 } from '@lyri-cast/bible-store';
 import { Store } from '@ngrx/store';
-import { Pages } from '@lyri-cast/common-browser';
+import { Pages, TranslatePipe } from '@lyri-cast/common-browser';
 import { Router } from '@angular/router';
 import { TabsModule } from 'primeng/tabs';
 import { ButtonModule } from 'primeng/button';
@@ -47,6 +47,7 @@ import { ButtonModule } from 'primeng/button';
     SearchResultFragmentDirective,
     TabsModule,
     ButtonModule,
+    TranslatePipe,
   ],
   templateUrl: './bible-search-result.component.html',
   styleUrl: './bible-search-result.component.scss',

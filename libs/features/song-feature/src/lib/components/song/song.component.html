@@ -5,7 +5,7 @@
         <div class="lyric-item__header">
           <span class="lyric-item__title">{{ lyric.sectionTitle }}</span>
           <div class="lyric-item__split-control" (click)="$event.stopPropagation()">
-            <label class="lyric-item__split-label" [for]="'split-' + index">Делить</label>
+            <label class="lyric-item__split-label" [for]="'split-' + index">{{ 'songs.split' | translate }}</label>
             <p-toggleswitch
               [inputId]="'split-' + index"
               [ngModel]="isLyricSplit(lyric)"
@@ -21,7 +21,7 @@
                 [text]="true"
                 [rounded]="true"
                 size="small"
-                pTooltip="Сохранить (Ctrl+Enter)"
+                [pTooltip]="'songs.saveHint' | translate"
                 tooltipPosition="left"
                 (onClick)="saveEditing(index, $event)"
               ></p-button>
@@ -31,7 +31,7 @@
                 [text]="true"
                 [rounded]="true"
                 size="small"
-                pTooltip="Отмена (Esc)"
+                [pTooltip]="'songs.cancelHint' | translate"
                 tooltipPosition="left"
                 (onClick)="cancelEditing($event)"
               ></p-button>
@@ -41,7 +41,7 @@
                 [text]="true"
                 [rounded]="true"
                 size="small"
-                pTooltip="Редактировать куплет"
+                [pTooltip]="'songs.editCouplet' | translate"
                 tooltipPosition="left"
                 (onClick)="startEditing(index, lyric, $event)"
               ></p-button>

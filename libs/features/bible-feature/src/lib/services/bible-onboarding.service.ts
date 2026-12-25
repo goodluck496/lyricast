@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 import { IStepOption, TourService } from 'ngx-ui-tour-primeng';
 import { Store } from '@ngrx/store';
 import { selectSelectedBook } from '@lyri-cast/bible-store';
+import { I18nService } from '@lyri-cast/common-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
 
@@ -26,6 +27,7 @@ export class BibleOnboardingService {
   private readonly tourService = inject(TourService);
   private readonly store = inject(Store);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nService);
 
   private isRunning = false;
   private currentAnchorId: string | null = null;
@@ -288,83 +290,85 @@ export class BibleOnboardingService {
     );
   }
 
-  private readonly steps: BibleStepOption[] = [
-    {
-      anchorId: 'menu:bible',
-      title: 'Модуль «Библия»',
-      content: 'Здесь ты выбираешь перевод, книгу, главу и стих(и), а затем отправляешь их в трансляцию.',
-      enableBackdrop: true,
-      isAsync: true,
-    },
-    {
-      anchorId: 'bible:translate',
-      title: 'Перевод',
-      content: 'Сначала выбери перевод Библии.',
-      enableBackdrop: true,
-      isAsync: true,
-    },
-    {
-      anchorId: 'bible:book',
-      title: 'Книга',
-      content: 'Далее выбери книгу.',
-      nextOnAnchorClick: true,
-      enableBackdrop: true,
-      isAsync: true,
-    },
-    {
-      anchorId: 'bible:chapter',
-      title: 'Глава',
-      content: 'Затем выбери главу.',
-      nextOnAnchorClick: true,
-      enableBackdrop: true,
-      isAsync: true,
-    },
-    {
-      anchorId: 'bible:verse',
-      title: 'Стих',
-      content: 'Кликни по стиху, чтобы выбрать его.',
-      nextOnAnchorClick: true,
-      enableBackdrop: false,
-      isAsync: true,
-    },
-    {
-      anchorId: 'bible:shift',
-      title: 'Выбор диапазона',
-      content: 'С зажатым Shift можно быстро выделить диапазон стихов (клик по другому стиху расширяет/сужает диапазон).',
-      enableBackdrop: false,
-      isAsync: true,
-    },
-    {
-      anchorId: 'bible:cast-start',
-      title: 'Транслировать',
-      content: 'Нажми «Транслировать», чтобы открыть окно трансляции.',
-      nextOnAnchorClick: true,
-      placement: 'left',
-      enableBackdrop: true,
-      isAsync: true,
-    },
-    {
-      anchorId: 'bible:cast-stop',
-      title: 'Остановить',
-      content: 'Нажми «Остановить», чтобы поставить трансляцию на паузу.',
-      nextOnAnchorClick: true,
-      placement: 'left',
-      enableBackdrop: false,
-      isAsync: true,
-    },
-    {
-      anchorId: 'history',
-      title: 'История',
-      content: 'В истории можно быстро переключаться между ранее выбранными фрагментами.',
-      enableBackdrop: false,
-      isAsync: true,
-    },
-  ].map((el) => ({
-    ...el,
-    prevBtnTitle: 'Назад',
-    nextBtnTitle: 'Вперед',
-    endBtnTitle: 'Конец'
-  }));
+  private buildSteps(): BibleStepOption[] {
+    return [
+      {
+        anchorId: 'menu:bible',
+        title: this.i18n.t('bible.onboarding.moduleTitle'),
+        content: this.i18n.t('bible.onboarding.moduleContent'),
+        enableBackdrop: true,
+        isAsync: true,
+      },
+      {
+        anchorId: 'bible:translate',
+        title: this.i18n.t('bible.translate'),
+        content: this.i18n.t('bible.onboarding.translateContent'),
+        enableBackdrop: true,
+        isAsync: true,
+      },
+      {
+        anchorId: 'bible:book',
+        title: this.i18n.t('bible.book'),
+        content: this.i18n.t('bible.onboarding.bookContent'),
+        nextOnAnchorClick: true,
+        enableBackdrop: true,
+        isAsync: true,
+      },
+      {
+        anchorId: 'bible:chapter',
+        title: this.i18n.t('bible.chapter'),
+        content: this.i18n.t('bible.onboarding.chapterContent'),
+        nextOnAnchorClick: true,
+        enableBackdrop: true,
+        isAsync: true,
+      },
+      {
+        anchorId: 'bible:verse',
+        title: this.i18n.t('bible.verse'),
+        content: this.i18n.t('bible.onboarding.verseContent'),
+        nextOnAnchorClick: true,
+        enableBackdrop: false,
+        isAsync: true,
+      },
+      {
+        anchorId: 'bible:shift',
+        title: this.i18n.t('bible.onboarding.rangeTitle'),
+        content: this.i18n.t('bible.onboarding.rangeContent'),
+        enableBackdrop: false,
+        isAsync: true,
+      },
+      {
+        anchorId: 'bible:cast-start',
+        title: this.i18n.t('common.casting.start'),
+        content: this.i18n.t('bible.onboarding.castStartContent'),
+        nextOnAnchorClick: true,
+        placement: 'left',
+        enableBackdrop: true,
+        isAsync: true,
+      },
+      {
+        anchorId: 'bible:cast-stop',
+        title: this.i18n.t('common.casting.stop'),
+        content: this.i18n.t('bible.onboarding.castStopContent'),
+        nextOnAnchorClick: true,
+        placement: 'left',
+        enableBackdrop: false,
+        isAsync: true,
+      },
+      {
+        anchorId: 'history',
+        title: this.i18n.t('navigator.history'),
+        content: this.i18n.t('bible.onboarding.historyContent'),
+        enableBackdrop: false,
+        isAsync: true,
+      },
+    ].map((el) => ({
+      ...el,
+      prevBtnTitle: this.i18n.t('common.back'),
+      nextBtnTitle: this.i18n.t('common.forward'),
+      endBtnTitle: this.i18n.t('common.finish'),
+    }));
+  }
 
   start(): void {
     if (this.canTourEnd(this.tourService)) {
@@ -376,7 +380,7 @@ export class BibleOnboardingService {
     this.ensureUiObserver();
     this.bindStepTracking();
 
-    this.tourService.initialize(this.steps);
+    this.tourService.initialize(this.buildSteps());
     this.tourService.start();
 
     // На случай если stepShow$ недоступен — всё равно применим политику UI.

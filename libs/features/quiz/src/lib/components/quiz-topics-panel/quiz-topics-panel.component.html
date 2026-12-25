@@ -1,15 +1,15 @@
 <div class="quiz-panel quiz-panel--topics">
-  <h3>Темы и вопросы</h3>
+  <h3>{{ 'quiz.topicsAndQuestions' | translate }}</h3>
 
   <div class="quiz-topics__new">
     <input
       pInputText
       type="text"
       [(ngModel)]="newTopicTitle"
-      placeholder="Название новой темы"
+      [placeholder]="'quiz.newTopicPlaceholder' | translate"
     />
     <button pButton type="button" (click)="addTopic()">
-      Добавить тему
+      {{ 'quiz.addTopic' | translate }}
     </button>
   </div>
 
@@ -31,7 +31,7 @@
               type="button"
               class="quiz-topic__remove"
               severity="danger"
-              pTooltip="Удалить тему"
+              [pTooltip]="'quiz.deleteTopic' | translate"
               (click)="confirmRemoveTopic($event, topic.id)"
             >
               <span pButtonIcon class="pi pi-trash"></span>
@@ -67,7 +67,7 @@
                   <p-divider *ngIf="q !== questions[questions.length - 1]"></p-divider>
                 }
               } @else {
-                <div class="quiz-empty">Нет вопросов</div>
+                <div class="quiz-empty">{{ 'quiz.noQuestions' | translate }}</div>
               }
             </div>
 
@@ -83,8 +83,8 @@
               >
                 {{
                   isNewQuestionFormOpen(topic.id)
-                    ? 'Сохранить вопрос'
-                    : 'Добавить вопрос (макс. 5)'
+                    ? ('quiz.saveQuestion' | translate)
+                    : ('quiz.addQuestionMax' | translate)
                 }}
               </button>
 
@@ -95,22 +95,22 @@
                     pInputText
                     type="text"
                     [(ngModel)]="draft.text"
-                    placeholder="Новый вопрос"
+                    [placeholder]="'quiz.newQuestionPlaceholder' | translate"
                   />
                   <input
                     pInputText
                     type="text"
                     [(ngModel)]="draft.answer"
-                    placeholder="Ответ"
+                    [placeholder]="'quiz.answer' | translate"
                   />
                   <p-inputNumber
                     [(ngModel)]="draft.points"
-                    placeholder="Очки"
+                    [placeholder]="'quiz.points' | translate"
                     [min]="0"
                   ></p-inputNumber>
                   <p-inputNumber
                     [(ngModel)]="draft.seconds"
-                    placeholder="Секунды"
+                    [placeholder]="'quiz.seconds' | translate"
                     [min]="5"
                   ></p-inputNumber>
                 </div>

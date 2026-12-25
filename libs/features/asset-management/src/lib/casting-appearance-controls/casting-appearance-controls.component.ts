@@ -19,6 +19,7 @@ import {
   CastingAppearanceScope,
   CastingAppearanceService,
   BridgeService,
+  TranslatePipe,
 } from '@lyri-cast/common-browser';
 import { AssetPickerComponent } from '../asset-picker/asset-picker.component';
 
@@ -36,6 +37,7 @@ import { AssetPickerComponent } from '../asset-picker/asset-picker.component';
     SliderModule,
     ToggleButtonModule,
     AssetPickerComponent,
+    TranslatePipe,
   ],
   templateUrl: './casting-appearance-controls.component.html',
   styleUrl: './casting-appearance-controls.component.scss',

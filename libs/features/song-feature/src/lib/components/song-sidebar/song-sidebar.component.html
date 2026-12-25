@@ -10,7 +10,7 @@
       >
         <span class="live-dot" [class.live-dot--active]="isLive$ | async"></span>
         <i class="pi pi-desktop"></i>
-        <span>Зал</span>
+        <span>{{ 'common.casting.hall' | translate }}</span>
       </button>
       <button
         type="button"
@@ -20,14 +20,14 @@
       >
         <span class="live-dot" [class.live-dot--active]="isLive$ | async"></span>
         <i class="pi pi-eye"></i>
-        <span>Сцена</span>
+        <span>{{ 'common.casting.stage' | translate }}</span>
       </button>
     </div>
     @if (hasObsChannel$ | async) {
       <div
         class="sidebar-obs-chip"
         [class.sidebar-obs-chip--live]="isLive$ | async"
-        title="OBS Browser Source активен"
+        [title]="'common.casting.obsActive' | translate"
       >
         <span class="live-dot" [class.live-dot--active]="isLive$ | async"></span>
         <span>OBS</span>
@@ -37,7 +37,7 @@
       <div
         class="sidebar-obs-chip sidebar-ndi-chip"
         [class.sidebar-ndi-chip--live]="isLive$ | async"
-        title="NDI Network Broadcast активен"
+        [title]="'common.casting.ndiActive' | translate"
       >
         <span class="live-dot" [class.live-dot--active]="isLive$ | async"></span>
         <span>NDI</span>
@@ -54,7 +54,7 @@
       [class.sidebar-freeze-btn--active]="castingIsFrozen$ | async"
       [disabled]="(openedCastingWindow$ | async) === false"
       (click)="onToggleFreeze()"
-      [pTooltip]="(castingIsFrozen$ | async) ? 'Экран заморожен (Freeze). Нажмите, чтобы разморозить' : 'Заморозить экран (Freeze): удерживает текущий слайд для зала, пока вы переключаете песни'"
+      [pTooltip]="(castingIsFrozen$ | async) ? ('common.casting.freezeActive' | translate) : ('common.casting.freezeSongsHint' | translate)"
       tooltipPosition="top"
     >
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -83,17 +83,17 @@
     } @else {
       <div class="sidebar-stage-preview preview-content-fill">
         <div class="sidebar-stage-preview__header">
-          <span class="stage-tag"><i class="pi pi-desktop"></i> СЦЕНА</span>
+          <span class="stage-tag"><i class="pi pi-desktop"></i> {{ 'common.casting.stageUpper' | translate }}</span>
           <span class="stage-clock">{{ clockTime() }}</span>
         </div>
         <div class="sidebar-stage-preview__body">
           <div
             class="stage-current-line"
-            [innerHTML]="currentLyricText() || '— Нет текста —'"
+            [innerHTML]="currentLyricText() || ('common.noText' | translate)"
           ></div>
         </div>
         <div class="sidebar-stage-preview__footer">
-          <span class="next-label">СЛЕДУЮЩИЙ:</span>
+          <span class="next-label">{{ 'common.casting.nextUpper' | translate }}</span>
           <span class="next-text" [innerHTML]="nextLyricText() || '—'"></span>
         </div>
       </div>
@@ -105,7 +105,7 @@
     <div class="sidebar-action-row">
       @if (castingIsPaused$ | async) {
         <p-splitButton
-          label="Транслировать"
+          [label]="'common.casting.start' | translate"
           icon="pi pi-play"
           (onClick)="onStartCasting(true)"
           [disabled]="isOpeningWindow | async"
@@ -116,7 +116,7 @@
         ></p-splitButton>
       } @else {
         <p-splitButton
-          label="Остановить"
+          [label]="'common.casting.stop' | translate"
           icon="pi pi-stop"
           (onClick)="onPauseCasting()"
           [disabled]="isOpeningWindow | async"
@@ -134,7 +134,7 @@
         [class.sidebar-blackout-btn--active]="isBlackoutAll"
         [disabled]="(openedCastingWindow$ | async) === false"
         (click)="onBlackoutAllToggle(!isBlackoutAll)"
-        [title]="isBlackoutAll ? 'Все экраны затемнены (клик для включения)' : 'Затемнить все экраны (Blackout All)'"
+        [title]="isBlackoutAll ? ('common.casting.blackoutActive' | translate) : ('common.casting.blackoutInactive' | translate)"
       >
         <i [class]="isBlackoutAll ? 'pi pi-eye' : 'pi pi-eye-slash'"></i>
       </button>
@@ -144,7 +144,7 @@
   <lyri-navigator-feature class="control-sidebar__navigator" feature="songs">
     <lyri-casting-appearance-controls navigator-appearance>
       <div class="song-sidebar__fit-text-toggle" casting-appearance-font-extra>
-        <label for="songFitTextAutoWrap">Автоперенос для fit-text</label>
+        <label for="songFitTextAutoWrap">{{ 'songs.fitTextAutoWrap' | translate }}</label>
         <p-toggleswitch
           inputId="songFitTextAutoWrap"
           [ngModel]="textLayout.fitTextAutoWrapEnabled()"

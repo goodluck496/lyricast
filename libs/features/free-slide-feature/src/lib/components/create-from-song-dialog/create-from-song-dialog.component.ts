@@ -12,6 +12,7 @@ import { SongsApiService } from '@lyri-cast/data-access-songs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SelectModule } from 'primeng/select';
 import { SongDisplaySettingsService } from '@lyri-cast/song-feature';
+import { I18nService, TranslatePipe } from '@lyri-cast/common-browser';
 import { TextSlidePreviewHelper } from '../../utils/text-slide-preview.helper';
 
 @Component({
@@ -27,6 +28,7 @@ import { TextSlidePreviewHelper } from '../../utils/text-slide-preview.helper';
     CheckboxModule,
     ListBoxComponent,
     DialogModule,
+    TranslatePipe,
   ],
   templateUrl: './create-from-song-dialog.component.html',
   styleUrl: './create-from-song-dialog.component.scss',
@@ -37,6 +39,7 @@ export class CreateFromSongDialogComponent {
   private readonly songsApiService = inject(SongsApiService);
   private readonly assetStorage = inject(AssetStorageService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nService);
 
   @Output() cancel = new EventEmitter<void>();
   @Output() create = new EventEmitter<PresentationDto>();
@@ -44,12 +47,14 @@ export class CreateFromSongDialogComponent {
   isLoading = signal(false);
   // Chorus insertion is automatic if chorus exists in the song
   splitCount = signal<number | -1>(-1);
-  splitOptions = [
-    { label: 'Не делить', value: -1 as const },
-    { label: '2', value: 2 as const },
-    { label: '3', value: 3 as const },
-    { label: '4', value: 4 as const },
-  ];
+  get splitOptions() {
+    return [
+      { label: this.i18n.t('songs.noSplit'), value: -1 as const },
+      { label: '2', value: 2 as const },
+      { label: '3', value: 3 as const },
+      { label: '4', value: 4 as const },
+    ];
+  }
 
   songBooks$ = this.songsApiService.getAllSongBooks();
   songBooksDict$ = this.songBooks$.pipe(
@@ -202,19 +207,19 @@ export class CreateFromSongDialogComponent {
       const l = song.lyrics[i];
       if (l.type === LyricTypeEnum.COUPLET) {
         coupletIndex++;
-        pushLyric(l, `Куплет ${coupletIndex}`);
+        pushLyric(l, this.i18n.t('songs.couplet', { index: coupletIndex }));
         if (insertChorus && chorus) {
           const next = song.lyrics[i + 1];
           // Вставляем припев ТОЛЬКО если следующим в исходной структуре не идёт припев
           if (!next || next.type !== LyricTypeEnum.CHORUS) {
-            pushLyric(chorus, `Припев`);
+            pushLyric(chorus, this.i18n.t('songs.chorus'));
           }
         }
       } else if (l.type === LyricTypeEnum.CHORUS) {
         // Если припев присутствует в исходной структуре — добавляем его один раз здесь
-        pushLyric(l, `Припев`);
+        pushLyric(l, this.i18n.t('songs.chorus'));
       } else if (l.type !== LyricTypeEnum.PUBLIC && l.type !== LyricTypeEnum.END) {
-        pushLyric(l, l.sectionTitle || 'Часть');
+        pushLyric(l, l.sectionTitle || this.i18n.t('songs.part'));
       }
     }
 

@@ -29,9 +29,11 @@ import {
   AppActions,
   BridgeService,
   DEFAULT_CASTING_PAGE_CONFIG,
+  I18nService,
   Pages,
   selectOpenedWindow,
   SettingsService,
+  TranslatePipe,
   WindowService,
 } from '@lyri-cast/common-browser';
 import { APP_COMMON_ACTIONS, AppWindowTypes } from '@lyri-cast/common-electron';
@@ -58,7 +60,7 @@ import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { FormsModule } from '@angular/forms';
 import { TabsModule } from 'primeng/tabs';
 import { SlideTransitionEditorComponent } from '../slide-transition-editor/slide-transition-editor.component';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { SplitButtonModule } from 'primeng/splitbutton';
 import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -79,6 +81,7 @@ import { YOUTUBE_CONTROL_EVENT, YoutubeCommand } from '../../services/youtube-ca
     SlideTransitionEditorComponent,
     SplitButtonModule,
     ButtonModule,
+    TranslatePipe,
   ],
   templateUrl: './free-slide-sidebar.component.html',
   styleUrl: './free-slide-sidebar.component.scss',
@@ -93,6 +96,8 @@ export class FreeSlideSidebarComponent {
   private readonly windowSrv = inject(WindowService);
   private readonly settingsSrv = inject(SettingsService);
   private readonly bridge = inject(BridgeService);
+  private readonly i18n = inject(I18nService);
+  private readonly lang$ = toObservable(this.i18n.language);
   private applyingLoadedSettings = false;
   readonly mediaErrors = signal<Record<string, string>>({});
 
@@ -143,16 +148,19 @@ export class FreeSlideSidebarComponent {
   closeMenuItems$: Observable<MenuItem[]> = combineLatest([
     this.openedCastingWindow$,
     this.isOpeningWindow,
+    this.lang$,
   ]).pipe(
     map(([isOpen, isOpening]) => [
       {
-        label: isOpening ? 'Открываем...' : 'Открыть окно',
+        label: isOpening
+          ? this.i18n.t('common.casting.openingWindow')
+          : this.i18n.t('common.casting.openWindow'),
         icon: isOpening ? 'pi pi-spin pi-spinner' : 'pi pi-external-link',
         command: () => this.onOpenEmptyWindow(),
         disabled: isOpen || isOpening,
       },
       {
-        label: 'Закрыть',
+        label: this.i18n.t('common.close'),
         icon: 'pi pi-times',
         command: () => this.onCloseCasting(),
         disabled: !isOpen || isOpening,

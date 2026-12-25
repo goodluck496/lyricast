@@ -54,10 +54,12 @@ import {
   BridgeService,
   CastingAppearanceService,
   DEFAULT_CASTING_PAGE_CONFIG,
+  I18nService,
   Pages,
   selectOpenedWindow,
   SettingsService,
   SidebarService,
+  TranslatePipe,
   WindowService,
 } from '@lyri-cast/common-browser';
 import { BibleSidebarData } from '../../types';
@@ -74,7 +76,7 @@ import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { TooltipModule } from 'primeng/tooltip';
 import { FormsModule } from '@angular/forms';
 import { MatSliderModule } from '@angular/material/slider';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'lyri-bible-sidebar',
@@ -91,17 +93,22 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
     TooltipModule,
     FormsModule,
     MatSliderModule,
+    TranslatePipe,
   ],
   templateUrl: './bible-sidebar.component.html',
   styleUrl: './bible-sidebar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BibleSidebarComponent {
+  private readonly i18n = inject(I18nService);
+  private readonly lang$ = toObservable(this.i18n.language);
   isOpeningWindow = new BehaviorSubject<boolean>(false);
-  layoutOptions: { label: string; value: BibleSecondaryCastingLayout }[] = [
-    { label: 'Справа', value: 'right' },
-    { label: 'Снизу', value: 'bottom' },
-  ];
+  get layoutOptions(): { label: string; value: BibleSecondaryCastingLayout }[] {
+    return [
+      { label: this.i18n.t('bible.layoutRight'), value: 'right' },
+      { label: this.i18n.t('bible.layoutBottom'), value: 'bottom' },
+    ];
+  }
 
   private readonly store = inject<Store<BibleState>>(Store<BibleState>);
   openedCastingWindow$ = this.store
@@ -112,16 +119,19 @@ export class BibleSidebarComponent {
   closeMenuItems$: Observable<MenuItem[]> = combineLatest([
     this.openedCastingWindow$,
     this.isOpeningWindow,
+    this.lang$,
   ]).pipe(
     map(([isOpen, isOpening]) => [
       {
-        label: isOpening ? 'Открываем...' : 'Открыть окно',
+        label: isOpening
+          ? this.i18n.t('common.casting.openingWindow')
+          : this.i18n.t('common.casting.openWindow'),
         icon: isOpening ? 'pi pi-spin pi-spinner' : 'pi pi-external-link',
         command: () => this.onOpenEmptyWindow(),
         disabled: isOpen || isOpening,
       },
       {
-        label: 'Закрыть',
+        label: this.i18n.t('common.close'),
         icon: 'pi pi-times',
         command: () => this.onCloseCasting(),
         disabled: !isOpen || isOpening,

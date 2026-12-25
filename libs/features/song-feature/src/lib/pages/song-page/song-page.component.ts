@@ -70,9 +70,11 @@ import {
   OnboardingHelpService,
   CastingAppearanceService,
   DEFAULT_CASTING_APPEARANCE,
+  I18nService,
   LoadingStatusService,
   PAGE_CONTAINER_TEMPLATES,
   Pages,
+  TranslatePipe,
 } from '@lyri-cast/common-browser';
 import { SongsApiService } from '@lyri-cast/data-access-songs';
 import { Actions, ofType } from '@ngrx/effects';
@@ -124,6 +126,7 @@ interface SongListItem extends IUiLyriItemInList<IShortSong> {
     SongSidebarComponent,
     TourAnchorPrimeNgDirective,
     TourPrimeNgModule,
+    TranslatePipe,
   ],
   templateUrl: './song-page.component.html',
   styleUrl: './song-page.component.scss',
@@ -149,6 +152,7 @@ export class SongPageComponent implements OnInit, AfterViewInit {
   private readonly songUsageApi = inject(SongUsageApiService);
   private readonly songTextLayout = inject(SongTextLayoutService);
   private readonly songOverrideService = inject(SongOverrideService);
+  private readonly i18n = inject(I18nService);
   private readonly appearance$ = toObservable(this.appearanceService.appearance);
   private readonly fitTextAutoWrapEnabled$ = toObservable(
     this.songTextLayout.fitTextAutoWrapEnabled
@@ -742,24 +746,28 @@ export class SongPageComponent implements OnInit, AfterViewInit {
   }
 
   protected readonly ListBoxTemplates = ListBoxTemplates;
-  protected readonly SongListModeOptions: Array<{
+  protected get SongListModeOptions(): Array<{
     label: string;
     value: SongListMode;
-  }> = [
-    { label: 'Все', value: 'book' },
-    { label: 'Часто', value: 'frequent' },
-    { label: 'Недавно', value: 'recent' },
-  ];
-  protected readonly SplitPartsCountOptions = (
-    Object.keys(SPLIT_PARTS_COUNT) as Array<keyof typeof SPLIT_PARTS_COUNT>
-  ).map((key) => {
-    const value = SPLIT_PARTS_COUNT[key];
-    const label =
-      value === SPLIT_PARTS_COUNT.NONE
-        ? 'Не делить'
-        : SplitPartsCountMapVm[value];
-    return { label, value };
-  });
+  }> {
+    return [
+      { label: this.i18n.t('songs.modeAll'), value: 'book' },
+      { label: this.i18n.t('songs.modeFrequent'), value: 'frequent' },
+      { label: this.i18n.t('songs.modeRecent'), value: 'recent' },
+    ];
+  }
+  protected get SplitPartsCountOptions() {
+    return (
+      Object.keys(SPLIT_PARTS_COUNT) as Array<keyof typeof SPLIT_PARTS_COUNT>
+    ).map((key) => {
+      const value = SPLIT_PARTS_COUNT[key];
+      const label =
+        value === SPLIT_PARTS_COUNT.NONE
+          ? this.i18n.t('songs.noSplit')
+          : SplitPartsCountMapVm[value];
+      return { label, value };
+    });
+  }
   protected readonly Pages = Pages;
   protected readonly PAGE_CONTAINER_TEMPLATES = PAGE_CONTAINER_TEMPLATES;
 
@@ -778,11 +786,14 @@ export class SongPageComponent implements OnInit, AfterViewInit {
       return '';
     }
 
-    return `Последнее исполнение: ${this.formatUsageDate(summary.lastUsedAt)}\nВсего пели: ${summary.useCount}`;
+    return this.i18n.t('songs.usageTooltip', {
+      date: this.formatUsageDate(summary.lastUsedAt),
+      count: summary.useCount,
+    });
   }
 
   private formatUsageDate(value: string): string {
-    return new Date(value).toLocaleDateString('ru-RU', {
+    return new Date(value).toLocaleDateString(this.i18n.language(), {
       day: '2-digit',
       month: '2-digit',
       year: '2-digit',

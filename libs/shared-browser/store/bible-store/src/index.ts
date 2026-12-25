@@ -5,3 +5,5 @@ export * from './bible.store';
 export * from './bible-casting-page.effects';
 export * from './bible-for-casting.effects';
 export * from './bible-page.effects';
+export * from './bible-translation-resolver';
+export * from './bible-translation-selection.service';

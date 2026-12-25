@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DialogModule } from 'primeng/dialog';
 import { ProgressBarModule } from 'primeng/progressbar';
+import { I18nService } from '@lyri-cast/common-browser';
 
 export type PptxStepStatus = 'pending' | 'active' | 'done' | 'error';
 
@@ -30,7 +31,8 @@ export type PptxProgressState = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PptxProgressDialogComponent {
-  header = input<string>('Прогресс');
+  private readonly i18n = inject(I18nService);
+  header = input<string>(this.i18n.t('freeSlides.progress'));
   progress = input.required<PptxProgressState>();
   close = output<void>();
 

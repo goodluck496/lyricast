@@ -23,7 +23,8 @@ import {
   SongActionsEnum,
 } from '@lyri-cast/song-store';
 import { SongPageSelectService } from '../../pages/song-page/song-page-select.service';
-import { AppActions, selectOpenedWindow, SidebarService, WindowService, SettingsService, BridgeService, Pages, DEFAULT_CASTING_PAGE_CONFIG, CastingAppearanceService } from '@lyri-cast/common-browser';
+import { AppActions, I18nService, selectOpenedWindow, SidebarService, WindowService, SettingsService, BridgeService, Pages, DEFAULT_CASTING_PAGE_CONFIG, CastingAppearanceService, TranslatePipe } from '@lyri-cast/common-browser';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { AppWindowTypes, APP_COMMON_ACTIONS } from '@lyri-cast/common-electron';
 import { map, Observable, firstValueFrom, BehaviorSubject, combineLatest, take } from 'rxjs';
 import { skip, filter } from 'rxjs/operators';
@@ -61,6 +62,7 @@ import { snapshot } from '@lyri-cast/common';
     ToggleSwitchModule,
     TooltipModule,
     FormsModule,
+    TranslatePipe,
   ],
   templateUrl: './song-sidebar.component.html',
   styleUrl: './song-sidebar.component.scss',
@@ -88,6 +90,8 @@ export class SongSidebarComponent {
   readonly appearanceService = inject(CastingAppearanceService);
   readonly rendererConfig = inject(SONG_RENDERER_CONFIG);
   readonly textLayout = inject(SongTextLayoutService);
+  private readonly i18n = inject(I18nService);
+  private readonly lang$ = toObservable(this.i18n.language);
 
   activePreviewTab: 'main' | 'stage' = 'main';
   readonly clockTime = signal<string>(new Date().toLocaleTimeString('ru-RU'));
@@ -164,16 +168,19 @@ export class SongSidebarComponent {
   closeMenuItems$: Observable<MenuItem[]> = combineLatest([
     this.openedCastingWindow$,
     this.isOpeningWindow,
+    this.lang$,
   ]).pipe(
     map(([isOpen, isOpening]) => [
       {
-        label: isOpening ? 'Открываем...' : 'Открыть окно',
+        label: isOpening
+          ? this.i18n.t('common.casting.openingWindow')
+          : this.i18n.t('common.casting.openWindow'),
         icon: isOpening ? 'pi pi-spin pi-spinner' : 'pi pi-external-link',
         command: () => this.onOpenEmptyWindow(),
         disabled: isOpen || isOpening,
       },
       {
-        label: 'Закрыть',
+        label: this.i18n.t('common.close'),
         icon: 'pi pi-times',
         command: () => this.onCloseCasting(),
         disabled: !isOpen || isOpening,

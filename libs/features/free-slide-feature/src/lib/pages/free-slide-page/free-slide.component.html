@@ -4,14 +4,14 @@
 
     <form class="free-slide" [formGroup]="slideForm">
       <div class="free-slide__header">
-        <button pButton pRipple type="button" severity="secondary" (click)="window.history.back()">Назад</button>
+        <button pButton pRipple type="button" severity="secondary" (click)="window.history.back()">{{ 'common.back' | translate }}</button>
         <span>{{ currentSlideIndex + 1 }}.</span>
-        <input pInputText formControlName="name" class="free-slide__name-input" aria-label="Название слайда" />
+        <input pInputText formControlName="name" class="free-slide__name-input" [attr.aria-label]="'freeSlides.slideNameAria' | translate" />
         <button pButton pRipple type="button" severity="secondary" icon="pi pi-copy"
-          aria-label="Дублировать текущий слайд" title="Дублировать текущий слайд"
+          [attr.aria-label]="'freeSlides.duplicateSlide' | translate" [title]="'freeSlides.duplicateSlide' | translate"
           (click)="onDuplicateSlide()"></button>
         <button pButton pRipple type="button" severity="secondary" icon="pi pi-download"
-          label="Экспорт PPTX" (click)="onExportPptx()"></button>
+          [label]="'freeSlides.exportPptx' | translate" (click)="onExportPptx()"></button>
       </div>
 
       <lyri-pixi-slide-editor-v2
@@ -20,10 +20,10 @@
 
       <footer class="free-slide__footer">
         @if (deleteSlideError()) {
-          <div role="alert">Не удалось удалить слайд. Попробуйте ещё раз.</div>
+          <div role="alert">{{ 'freeSlides.deleteSlideError' | translate }}</div>
         }
         <ng-scrollbar class="free-slide__preview-scroll" orientation="horizontal" visibility="visible"
-          cdkScrollable tabindex="0" role="region" aria-label="Слайды презентации"
+          cdkScrollable tabindex="0" role="region" [attr.aria-label]="'freeSlides.slidesRegionAria' | translate"
           (wheel)="onSlideStripWheel($event)">
           @let slides = (slides$ | async) ?? [];
           <div class="free-slide__strip">
@@ -35,20 +35,22 @@
                   <button type="button" cdkDragHandle class="free-slide__preview-slide"
                     [class.selected]="slide.id === currentSlideId"
                     [attr.aria-current]="slide.id === currentSlideId ? 'true' : null"
-                    [attr.aria-label]="'Выбрать слайд ' + (slide.index + 1) + ': ' + slide.name"
+                    [attr.aria-label]="'freeSlides.selectSlideAria' | translate : { index: slide.index + 1, name: slide.name }"
                     (click)="onSelectSlide(slide)">
                     <lyri-preview-slide [slide]="slide" [selected]="slide.id === currentSlideId" />
                   </button>
                   <button pButton type="button" severity="secondary" [rounded]="true"
                     class="free-slide__tile-action free-slide__tile-action--reset"
-                    [attr.aria-label]="'Сбросить слайд ' + (slide.index + 1)" title="Сбросить слайд"
+                    [attr.aria-label]="'freeSlides.resetSlideAria' | translate : { index: slide.index + 1 }"
+                    [title]="'freeSlides.resetSlide' | translate"
                     (click)="onResetSlide(slide)">
                     <i class="pi pi-refresh" aria-hidden="true"></i>
                   </button>
                   @if (slides.length > 1) {
                     <button pButton type="button" severity="danger" [rounded]="true"
                       class="free-slide__tile-action free-slide__tile-action--delete"
-                      [attr.aria-label]="'Удалить слайд ' + (slide.index + 1)" title="Удалить слайд"
+                      [attr.aria-label]="'freeSlides.deleteSlideAria' | translate : { index: slide.index + 1 }"
+                      [title]="'freeSlides.deleteSlide' | translate"
                       (click)="confirmDeleteSlide(slide, $event)">
                       <i class="pi pi-times" aria-hidden="true"></i>
                     </button>
@@ -57,7 +59,8 @@
               }
             </div>
             <button pButton type="button" severity="success" icon="pi pi-plus"
-              class="free-slide__add-slide" aria-label="Добавить слайд" title="Добавить слайд"
+              class="free-slide__add-slide" [attr.aria-label]="'freeSlides.addSlide' | translate"
+              [title]="'freeSlides.addSlide' | translate"
               (click)="onAddNewSlide()"></button>
           </div>
         </ng-scrollbar>
@@ -78,7 +81,7 @@
 
 @if (exportProgress(); as progress) {
   <lyri-pptx-progress-dialog
-    header="Экспорт PPTX"
+    [header]="'freeSlides.exportPptx' | translate"
     [progress]="progress"
     (close)="closeExportProgress()"
   ></lyri-pptx-progress-dialog>

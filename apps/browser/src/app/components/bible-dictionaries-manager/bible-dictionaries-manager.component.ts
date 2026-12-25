@@ -26,6 +26,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { BibleDictionaryCardDto, SongDatabaseInfoDto } from '@lyri-cast/entities';
 import { SongDictionaryCardComponent } from '@lyri-cast/ui-lib';
 import { BibleApiService } from '@lyri-cast/data-access-bible';
+import { I18nService, TranslatePipe } from '@lyri-cast/common-browser';
 
 @Component({
   selector: 'lyri-bible-dictionaries-manager',
@@ -47,6 +48,7 @@ import { BibleApiService } from '@lyri-cast/data-access-bible';
     InputTextModule,
     SongDictionaryCardComponent,
     SharedModule,
+    TranslatePipe,
   ],
   templateUrl: './bible-dictionaries-manager.component.html',
   styleUrl: './bible-dictionaries-manager.component.scss',
@@ -56,9 +58,10 @@ export class BibleDictionariesManagerComponent implements OnInit, OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly bibleApi = inject(BibleApiService);
   private readonly confirmationService = inject(ConfirmationService);
+  private readonly i18n = inject(I18nService);
   private readonly destroy$ = new Subject<void>();
 
-  @Input() title = 'Переводы Библии';
+  @Input() title?: string;
   @Input() autoLoad = true;
 
   @Output() changed = new EventEmitter<void>();
@@ -144,10 +147,10 @@ export class BibleDictionariesManagerComponent implements OnInit, OnDestroy {
     this.confirmationService.confirm({
       key: 'bible-dicts',
       target,
-      message: 'Удалить все установленные переводы Библии (кроме Синодального)?',
+      message: this.i18n.t('dictionaries.confirmClearBibles'),
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Удалить',
-      rejectLabel: 'Отмена',
+      acceptLabel: this.i18n.t('common.delete'),
+      rejectLabel: this.i18n.t('common.cancel'),
       acceptButtonStyleClass: 'p-button-danger',
       rejectButtonStyleClass: 'p-button-secondary',
       accept: () => {
@@ -213,10 +216,12 @@ export class BibleDictionariesManagerComponent implements OnInit, OnDestroy {
     this.confirmationService.confirm({
       key: 'bible-dicts',
       target,
-      message: `Удалить перевод «${card.title}»?`,
+      message: this.i18n.t('dictionaries.confirmDeleteBible', {
+        title: card.title,
+      }),
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Удалить',
-      rejectLabel: 'Отмена',
+      acceptLabel: this.i18n.t('common.delete'),
+      rejectLabel: this.i18n.t('common.cancel'),
       acceptButtonStyleClass: 'p-button-danger',
       rejectButtonStyleClass: 'p-button-secondary',
       accept: () => {

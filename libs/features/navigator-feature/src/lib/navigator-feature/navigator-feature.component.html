@@ -6,12 +6,12 @@
 >
   <p-tablist>
     @if (hasSecondaryTranslation()) {
-      <p-tab value="secondary">2-й перевод</p-tab>
+      <p-tab value="secondary">{{ 'navigator.secondary' | translate }}</p-tab>
     }
-    <p-tab value="history">История</p-tab>
+    <p-tab value="history">{{ 'navigator.history' | translate }}</p-tab>
     @if (!historyOnly()) {
-      <p-tab value="appearance">Оформление</p-tab>
-      <p-tab value="queue" [disabled]="true">Очередь</p-tab>
+      <p-tab value="appearance">{{ 'navigator.appearance' | translate }}</p-tab>
+      <p-tab value="queue" [disabled]="true">{{ 'navigator.queue' | translate }}</p-tab>
     }
   </p-tablist>
   <p-tabpanels>

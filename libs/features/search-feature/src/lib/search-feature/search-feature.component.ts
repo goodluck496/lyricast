@@ -20,6 +20,7 @@ import { BibleSearchResultComponent } from '../components/bible-search-result/bi
 import { SongSearchResultComponent } from '../components/song-search-result/song-search-result.component';
 import {
   BehaviorSubject,
+  catchError,
   combineLatest,
   debounceTime,
   distinctUntilChanged,
@@ -28,13 +29,19 @@ import {
   map,
   Observable,
   of,
+  shareReplay,
   startWith,
   switchMap,
   tap,
 } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Actions, ofType } from '@ngrx/effects';
-import { BibleActions, selectOptionalBibleBooks, selectOptionalBibleTranslate } from '@lyri-cast/bible-store';
+import {
+  BibleActions,
+  BibleTranslationSelectionService,
+  selectOptionalBibleBooks,
+  selectOptionalBibleTranslate,
+} from '@lyri-cast/bible-store';
 import { SelectModule } from 'primeng/select';
 import { Popover, PopoverModule } from 'primeng/popover';
 import { InputIconModule } from 'primeng/inputicon';
@@ -43,7 +50,7 @@ import { IUiLyriItemInList, IUiLyriListItem } from '@lyri-cast/form';
 import { NavigationStart, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { SongActions, SongActionsEnum } from '@lyri-cast/song-store';
-import { Pages } from '@lyri-cast/common-browser';
+import { I18nService, Pages, TranslatePipe } from '@lyri-cast/common-browser';
 import { IconFieldModule } from 'primeng/iconfield';
 import { BibleQuickReferenceComponent } from '../components/bible-quick-reference/bible-quick-reference.component';
 
@@ -69,6 +76,7 @@ export enum SearchTypeTabs {
     InputIconModule,
     SelectModule,
     PopoverModule,
+    TranslatePipe,
   ],
   templateUrl: './search-feature.component.html',
   styleUrl: './search-feature.component.scss',
@@ -78,6 +86,11 @@ export class SearchFeatureComponent implements OnInit, AfterViewInit {
   destroyRef = inject(DestroyRef);
   router = inject(Router);
   hostRef = inject(ElementRef<HTMLElement>);
+  private readonly i18n = inject(I18nService);
+  private readonly lang$ = toObservable(this.i18n.language);
+  private readonly bibleTranslationSelection = inject(
+    BibleTranslationSelectionService
+  );
 
   store = inject(Store);
 
@@ -98,48 +111,56 @@ export class SearchFeatureComponent implements OnInit, AfterViewInit {
   books$ = this.store.select(selectOptionalBibleBooks);
   selectedTranslate$ = this.store.select(selectOptionalBibleTranslate);
 
-  tabOptions = [
-    { label: 'Библия', value: SearchTypeTabs.BIBLE },
-    { label: 'Песни', value: SearchTypeTabs.SONGS },
-    { label: 'Программы', value: SearchTypeTabs.PROGRAMS, disabled: true },
-  ];
+  get tabOptions() {
+    return [
+      { label: this.i18n.t('search.bibleTab'), value: SearchTypeTabs.BIBLE },
+      { label: this.i18n.t('search.songsTab'), value: SearchTypeTabs.SONGS },
+      {
+        label: this.i18n.t('search.programsTab'),
+        value: SearchTypeTabs.PROGRAMS,
+        disabled: true,
+      },
+    ];
+  }
   lastTab = SearchTypeTabs.BIBLE;
   activeTab = new FormControl<SearchTypeTabs>(SearchTypeTabs.BIBLE);
 
   updateSearchResult$ = new BehaviorSubject<void>(void 0);
 
   selectedSongBook: IUiLyriItemInList<ISongBookName> | null = null;
-  songBooks$: Observable<IUiLyriItemInList<ISongBookName>[]> =
-    this.songSearchSrv.apiSrv.getAllSongBooks().pipe(
-      map((data) => [
-        {
-          title: 'Все сборники',
-          searchKey: 'all',
-          baseEntity: {
-            fileKey: 'all',
-            humanName: 'all',
-          },
+  songBooks$: Observable<IUiLyriItemInList<ISongBookName>[]> = combineLatest([
+    this.songSearchSrv.apiSrv.getAllSongBooks(),
+    this.lang$,
+  ]).pipe(
+    map(([data]) => [
+      {
+        title: this.i18n.t('search.allBooks'),
+        searchKey: 'all',
+        baseEntity: {
+          fileKey: 'all',
+          humanName: 'all',
         },
-        ...data.map(
-          (el) =>
-            ({
-              title: el.humanName,
-              searchKey: el.fileKey,
-              baseEntity: el,
-            } as IUiLyriItemInList<ISongBookName>)
-        ),
-      ]),
-      tap((data) => {
-        const all = data.find((el) =>
-          el.searchKey.toLowerCase().includes('all')
-        );
-        if (all) {
-          this.selectedSongBook = all;
-          this.songSearchSrv.isLoading.set(false);
-        }
-      }),
-      map((data) => data.sort((a, b) => a.title.localeCompare(b.title)))
-    );
+      },
+      ...data.map(
+        (el) =>
+          ({
+            title: el.humanName,
+            searchKey: el.fileKey,
+            baseEntity: el,
+          } as IUiLyriItemInList<ISongBookName>)
+      ),
+    ]),
+    tap((data) => {
+      const all = data.find((el) =>
+        el.searchKey.toLowerCase().includes('all')
+      );
+      if (all && (!this.selectedSongBook || this.selectedSongBook.searchKey === 'all')) {
+        this.selectedSongBook = all;
+        this.songSearchSrv.isLoading.set(false);
+      }
+    }),
+    map((data) => data.sort((a, b) => a.title.localeCompare(b.title)))
+  );
 
   async onQuickNavigate(path: string[]): Promise<void> {
     await this.goToBiblePath(path);
@@ -163,6 +184,8 @@ export class SearchFeatureComponent implements OnInit, AfterViewInit {
   readonly SearchTypeTabs = SearchTypeTabs;
 
   selectedTranslate: IUiLyriListItem<BibleTranslateShort> | null = null;
+  private readonly selectedTranslateItem$ =
+    new BehaviorSubject<IUiLyriListItem<BibleTranslateShort> | null>(null);
   bibleTranslates$: Observable<IUiLyriListItem<BibleTranslateShort>[]> =
     this.bibleSearchSrv.apiSrv.getTranslates().pipe(
       map((data) =>
@@ -175,30 +198,7 @@ export class SearchFeatureComponent implements OnInit, AfterViewInit {
             } satisfies IUiLyriListItem<BibleTranslateShort>)
         )
       ),
-      tap((data) => {
-        if (!data.length) return;
-
-        let synodalTranslate = data.find((el) => el.baseEntity.isDefault);
-        if (!synodalTranslate) {
-          synodalTranslate = data.find((el) => {
-            const k = (el.searchKey + ' ' + (el.title || '')).toLowerCase();
-            return k.includes('rst') || k.includes('synodal') || k.includes('синодальн');
-          });
-        }
-        if (!synodalTranslate) {
-          synodalTranslate = data[0];
-        }
-
-        if (synodalTranslate && (!this.selectedTranslate || this.selectedTranslate.baseEntity.keyForSearch !== synodalTranslate.baseEntity.keyForSearch)) {
-          this.selectedTranslate = synodalTranslate;
-
-          this.store.dispatch(
-            BibleActions.selectTranslate({
-              translate: synodalTranslate.baseEntity,
-            })
-          );
-        }
-      })
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
   constructor() {
@@ -221,27 +221,129 @@ export class SearchFeatureComponent implements OnInit, AfterViewInit {
       });
   }
 
-  ngOnInit(): void {
+  private initBibleTranslateSync(): void {
+    let previousLang: string | null = null;
+
     combineLatest([
-      this.updateSearchResult$.asObservable(),
+      this.bibleTranslates$,
+      this.selectedTranslate$,
+      this.bibleTranslationSelection.observeLanguage(),
+    ])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(([translates, storeTranslate, lang]) => {
+        const langChanged = previousLang !== null && previousLang !== lang;
+        previousLang = lang;
+
+        if (!translates.length) {
+          this.selectedTranslate = null;
+          this.selectedTranslateItem$.next(null);
+          return;
+        }
+
+        const localeChanged =
+          langChanged || this.bibleTranslationSelection.hasLocaleChanged(lang);
+        const manualKey =
+          this.bibleTranslationSelection.getManualSelectionKey(lang);
+        const preferredKey = localeChanged
+          ? null
+          : manualKey ??
+            storeTranslate?.keyForSearch ??
+            this.selectedTranslate?.baseEntity.keyForSearch ??
+            null;
+
+        const catalog = translates.map((item) => item.baseEntity);
+        const resolved = this.bibleTranslationSelection.resolveTranslation(
+          catalog,
+          {
+            preferredLocale: lang,
+            preferredKey,
+          }
+        );
+
+        const resolvedItem = resolved
+          ? translates.find(
+              (item) => item.baseEntity.keyForSearch === resolved.keyForSearch
+            ) ?? null
+          : null;
+
+        if (!resolvedItem) {
+          this.selectedTranslate = null;
+          this.selectedTranslateItem$.next(null);
+          return;
+        }
+
+        this.selectedTranslate = resolvedItem;
+        if (
+          this.selectedTranslateItem$.value?.baseEntity.keyForSearch !==
+          resolvedItem.baseEntity.keyForSearch
+        ) {
+          this.selectedTranslateItem$.next(resolvedItem);
+        }
+
+        if (
+          storeTranslate?.keyForSearch !==
+          resolvedItem.baseEntity.keyForSearch
+        ) {
+          this.store.dispatch(
+            BibleActions.selectTranslate({
+              translate: resolvedItem.baseEntity,
+            })
+          );
+        }
+      });
+  }
+
+  ngOnInit(): void {
+    this.initBibleTranslateSync();
+
+    const query$ = this.searchControl.valueChanges.pipe(
+      debounceTime(500),
+      map((el) => el || ''),
+      distinctUntilChanged()
+    );
+
+    const translate$ = this.selectedTranslateItem$.pipe(
+      map((item) => item?.baseEntity ?? null),
+      distinctUntilChanged(
+        (prev, curr) => prev?.keyForSearch === curr?.keyForSearch
+      )
+    );
+
+    const updateToken$ = this.updateSearchResult$
+      .asObservable()
+      .pipe(map((_, index) => index));
+
+    combineLatest([
+      updateToken$,
       this.activeTab.valueChanges.pipe(startWith(this.lastTab)),
-      this.searchControl.valueChanges.pipe(
-        distinctUntilChanged(),
-        map(el => el || '')
-      ),
+      query$,
+      translate$,
     ])
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        debounceTime(500),
-        switchMap(([_, tab, value]) => {
+        distinctUntilChanged((prev, curr) => {
+          if (
+            prev[0] !== curr[0] ||
+            prev[1] !== curr[1] ||
+            prev[2] !== curr[2]
+          ) {
+            return false;
+          }
+          if (curr[1] !== SearchTypeTabs.BIBLE) {
+            return true;
+          }
+          return prev[3]?.keyForSearch === curr[3]?.keyForSearch;
+        }),
+        switchMap(([_, tab, value, translate]) => {
           if (tab === SearchTypeTabs.BIBLE) {
-            return this.bibleSearchSrv.search(
-              value,
-              this.selectedTranslate?.baseEntity ?? null
-            );
+            return this.bibleSearchSrv
+              .search(value, translate)
+              .pipe(catchError(() => of(null)));
           }
           if (tab === SearchTypeTabs.SONGS) {
-            return this.songSearchSrv.search(value);
+            return this.songSearchSrv
+              .search(value)
+              .pipe(catchError(() => of(null)));
           }
           return of(null);
         })
@@ -372,8 +474,16 @@ export class SearchFeatureComponent implements OnInit, AfterViewInit {
     this.activeTab.setValue(tab.value);
   }
 
-  onTranslateSelect(translate: IUiLyriItemInList<BibleTranslateShort>) {
-    this.bibleSearchSrv.isLoading.set(true);
+  onTranslateSelect(translate: IUiLyriListItem<BibleTranslateShort> | null) {
+    if (!translate) {
+      return;
+    }
+
+    this.selectedTranslate = translate;
+    this.bibleTranslationSelection.markManualSelection(
+      translate.baseEntity.keyForSearch
+    );
+    this.selectedTranslateItem$.next(translate);
     this.store.dispatch(
       BibleActions.selectTranslate({
         translate: translate.baseEntity,

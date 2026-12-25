@@ -2,11 +2,14 @@ import { Component, inject, NgZone, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { LoadingStatusService } from '@lyri-cast/common-browser';
+import { I18nService, LoadingStatusService } from '@lyri-cast/common-browser';
 import { StartupReadinessService } from './startup-readiness.service';
 import { startupLoadingInterceptor } from './startup-loading.interceptor';
 
-jest.mock('@lyri-cast/common-browser', () => ({ LoadingStatusService: class {} }));
+jest.mock('@lyri-cast/common-browser', () => ({
+  LoadingStatusService: class {},
+  I18nService: class {},
+}));
 
 @Component({ standalone: true, template: '' })
 class RenderHost {
@@ -34,6 +37,10 @@ describe('Startup readiness', () => {
       imports: [RenderHost],
       providers: [
         { provide: LoadingStatusService, useValue: pageLoading },
+        {
+          provide: I18nService,
+          useValue: { t: () => 'Не удалось загрузить данные приложения.' },
+        },
         provideHttpClient(withInterceptors([startupLoadingInterceptor])),
         provideHttpClientTesting(),
       ],

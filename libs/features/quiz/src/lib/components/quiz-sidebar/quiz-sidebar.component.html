@@ -17,13 +17,13 @@
           [forceSelection]="false"
           [(ngModel)]="selectedQuiz"
           (onSelect)="onQuizSelected($event.value)"
-          placeholder="Выберите викторину"
+          [placeholder]="'quiz.selectQuiz' | translate"
         ></p-autoComplete>
         <button
           pButton
           type="button"
           class="quiz-sidebar__icon-button"
-          pTooltip="Создать новую викторину"
+          [pTooltip]="'quiz.createNewQuiz' | translate"
           tooltipPosition="top"
           [disabled]="!!selectedQuizObj"
           (click)="createQuiz()"
@@ -38,7 +38,7 @@
             pButton
             type="button"
             class="quiz-sidebar__icon-button"
-            pTooltip="Начать викторину"
+            [pTooltip]="'quiz.startQuiz' | translate"
             tooltipPosition="top"
             [disabled]="isCastingActive || !selectedQuiz"
             (click)="startQuizCasting()"
@@ -49,7 +49,7 @@
             pButton
             type="button"
             class="quiz-sidebar__icon-button"
-            pTooltip="Закрыть окно кастинга"
+            [pTooltip]="'quiz.closeCasting' | translate"
             tooltipPosition="top"
             severity="danger"
             [disabled]="!isCastingActive"
@@ -61,7 +61,7 @@
             pButton
             type="button"
             class="quiz-sidebar__icon-button quiz-sidebar__icon-button--primary"
-            pTooltip="Сохранить викторину"
+            [pTooltip]="'quiz.saveQuiz' | translate"
             tooltipPosition="top"
             severity="help"
             [disabled]="!selectedQuiz"
@@ -75,7 +75,7 @@
             class="quiz-sidebar__icon-button"
             severity="danger"
             [disabled]="!selectedQuiz"
-            pTooltip="Удалить викторину"
+            [pTooltip]="'quiz.deleteQuiz' | translate"
             (click)="confirmDeleteQuiz($event)"
           >
             <span pButtonIcon class="pi pi-trash"></span>
@@ -87,7 +87,7 @@
     <!-- Блок: текущая игра + оценка ответа -->
     @if (!selectOnly) {
       <section class="quiz-sidebar__section">
-        <h5 class="quiz-sidebar__section-title">Текущий вопрос</h5>
+        <h5 class="quiz-sidebar__section-title">{{ 'quiz.currentQuestion' | translate }}</h5>
         <div class="quiz-sidebar__field">
           <p-floatlabel>
             <p-select
@@ -99,7 +99,7 @@
               inputId="teamsId"
               class="quiz-sidebar__field-input"
             ></p-select>
-            <label for="teamsId">Команда для текущего вопроса</label>
+            <label for="teamsId">{{ 'quiz.teamForCurrentQuestion' | translate }}</label>
           </p-floatlabel>
         </div>
         <div class="quiz-sidebar__buttons-row quiz-sidebar__buttons-row--compact">
@@ -111,7 +111,7 @@
             [disabled]="!canAnswer"
             (click)="answerCorrect()"
           >
-            Верно
+            {{ 'quiz.correct' | translate }}
           </button>
           <button
             pButton
@@ -121,13 +121,13 @@
             [disabled]="!canAnswer"
             (click)="answerWrong()"
           >
-            Неверно
+            {{ 'quiz.wrong' | translate }}
           </button>
           <button
             pButton
             type="button"
             class="quiz-sidebar__icon-button"
-            pTooltip="Сбросить экран"
+            [pTooltip]="'quiz.clearScreen' | translate"
             tooltipPosition="top"
             severity="secondary"
             (click)="stopQuizCasting()"
@@ -141,13 +141,13 @@
     <!-- Блок: статистика команд в сайдбаре -->
     @if (!selectOnly) {
       <section class="quiz-sidebar__section">
-        <h5 class="quiz-sidebar__section-title">Статистика команд</h5>
+        <h5 class="quiz-sidebar__section-title">{{ 'quiz.teamStats' | translate }}</h5>
         <div class="quiz-sidebar__buttons-row quiz-sidebar__buttons-row--compact">
           <button
             pButton
             type="button"
             class="quiz-sidebar__icon-button"
-            pTooltip="Показать статистику на экране"
+            [pTooltip]="'quiz.showStatsOnScreen' | translate"
             tooltipPosition="top"
             severity="info"
             [disabled]="!selectedQuiz || teams.length === 0"
@@ -159,7 +159,7 @@
             pButton
             type="button"
             class="quiz-sidebar__icon-button"
-            pTooltip="Сбросить статистику"
+            [pTooltip]="'quiz.resetStats' | translate"
             tooltipPosition="top"
             severity="warn"
             [disabled]="teams.length === 0"
@@ -178,7 +178,7 @@
             [highlightFirstPositive]="true"
           ></lyri-quiz-stats-table>
           <ng-template #noTeamsSidebar>
-            <div class="quiz-empty">Нет команд</div>
+            <div class="quiz-empty">{{ 'quiz.noTeams' | translate }}</div>
           </ng-template>
         </div>
       </section>

@@ -12,7 +12,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BridgeService } from '@lyri-cast/common-browser';
+import { BridgeService, I18nService } from '@lyri-cast/common-browser';
 import { APP_COMMON_ACTIONS } from '@lyri-cast/common-electron';
 import {
   selectCastingProcess as selectSongCasting,
@@ -38,6 +38,7 @@ export class ObsStreamComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly bridge = inject(BridgeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly i18n = inject(I18nService);
 
   badgeTitle = signal('');
   textLines = signal<string[]>([]);
@@ -121,7 +122,11 @@ export class ObsStreamComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private handleSongCasting(payload: SongStartCastingPayload) {
-    this.badgeTitle.set(payload.song?.title ? `🎵 ${payload.song.title}` : '🎵 ПЕСНЯ');
+    this.badgeTitle.set(
+      payload.song?.title
+        ? `🎵 ${payload.song.title}`
+        : `🎵 ${this.i18n.t('common.casting.songFallbackUpper')}`
+    );
 
     const lyrics = payload.lyrics || [];
     this.songLyrics = lyrics.map((lyric: any) => ({

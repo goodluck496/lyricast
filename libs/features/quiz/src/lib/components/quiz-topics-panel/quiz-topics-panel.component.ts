@@ -8,7 +8,7 @@ import { ButtonDirective } from 'primeng/button';
 import { DividerModule } from 'primeng/divider';
 import { TooltipModule } from 'primeng/tooltip';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { BridgeService } from '@lyri-cast/common-browser';
+import { BridgeService, I18nService, TranslatePipe } from '@lyri-cast/common-browser';
 import { QuizGameService } from '../../services/quiz-game.service';
 import { QuizQuestionEditorComponent } from '../quiz-question-editor/quiz-question-editor.component';
 
@@ -25,6 +25,7 @@ import { QuizQuestionEditorComponent } from '../quiz-question-editor/quiz-questi
     DividerModule,
     TooltipModule,
     QuizQuestionEditorComponent,
+    TranslatePipe,
   ],
   templateUrl: './quiz-topics-panel.component.html',
   styleUrl: './quiz-topics-panel.component.scss',
@@ -35,6 +36,7 @@ export class QuizTopicsPanelComponent {
   private readonly confirmationService = inject(ConfirmationService);
   private readonly messageService = inject(MessageService);
   private readonly bridge = inject(BridgeService);
+  private readonly i18n = inject(I18nService);
 
   newTopicTitle = '';
   newQuestionDraftByTopicId = new Map<
@@ -49,14 +51,16 @@ export class QuizTopicsPanelComponent {
   private newQuestionFormOpenByTopicId = new Map<string, boolean>();
   openedTopicIds: string[] = [];
 
-  readonly questionTypeOptions: {
+  get questionTypeOptions(): {
     label: string;
     value: 'normal' | 'penalty' | 'bonus';
-  }[] = [
-    { label: 'Обычный', value: 'normal' },
-    { label: 'Штраф', value: 'penalty' },
-    { label: 'Бонус', value: 'bonus' },
-  ];
+  }[] {
+    return [
+      { label: this.i18n.t('quiz.typeNormal'), value: 'normal' },
+      { label: this.i18n.t('quiz.typePenalty'), value: 'penalty' },
+      { label: this.i18n.t('quiz.typeBonus'), value: 'bonus' },
+    ];
+  }
 
   constructor() {
     // Следим за activeTopicId в сервисе и автоматически раскрываем
@@ -73,10 +77,12 @@ export class QuizTopicsPanelComponent {
     });
   }
 
-  readonly penaltyModeOptions: { label: string; value: 'subtract' | 'skip' }[] = [
-    { label: 'Вычитать баллы', value: 'subtract' },
-    { label: 'Пропускать ход', value: 'skip' },
-  ];
+  get penaltyModeOptions(): { label: string; value: 'subtract' | 'skip' }[] {
+    return [
+      { label: this.i18n.t('quiz.penaltySubtract'), value: 'subtract' },
+      { label: this.i18n.t('quiz.penaltySkip'), value: 'skip' },
+    ];
+  }
 
   get topics() {
     return this.game.topics();
@@ -91,7 +97,9 @@ export class QuizTopicsPanelComponent {
   }
 
   addTopic(): void {
-    const title = this.newTopicTitle?.trim() || `Тема ${this.topics.length + 1}`;
+    const title =
+      this.newTopicTitle?.trim() ||
+      this.i18n.t('quiz.topicDefaultName', { index: this.topics.length + 1 });
     this.game.addTopic(title);
     this.newTopicTitle = '';
   }
@@ -104,8 +112,10 @@ export class QuizTopicsPanelComponent {
   confirmRemoveTopic(event: Event, topicId: string): void {
     this.confirmationService.confirm({
       target: event.currentTarget as HTMLElement,
-      message: 'Удалить тему и все её вопросы? Это действие нельзя отменить.',
+      message: this.i18n.t('quiz.confirmDeleteTopic'),
       icon: 'pi pi-exclamation-triangle',
+      acceptLabel: this.i18n.t('common.delete'),
+      rejectLabel: this.i18n.t('common.cancel'),
       acceptButtonStyleClass: 'p-button-danger p-button-sm',
       rejectButtonStyleClass: 'p-button-text p-button-sm',
       accept: () => this.removeTopic(topicId),
@@ -152,8 +162,10 @@ export class QuizTopicsPanelComponent {
   confirmRemoveQuestion(event: Event, topicId: string, questionId: string): void {
     this.confirmationService.confirm({
       target: event.currentTarget as HTMLElement,
-      message: 'Удалить вопрос? Это действие нельзя отменить.',
+      message: this.i18n.t('quiz.confirmDeleteQuestion'),
       icon: 'pi pi-exclamation-triangle',
+      acceptLabel: this.i18n.t('common.delete'),
+      rejectLabel: this.i18n.t('common.cancel'),
       acceptButtonStyleClass: 'p-button-danger p-button-sm',
       rejectButtonStyleClass: 'p-button-text p-button-sm',
       accept: () => this.removeQuestion(topicId, questionId),
@@ -248,8 +260,8 @@ export class QuizTopicsPanelComponent {
     if (!this.selectedTeamId) {
       this.messageService.add({
         severity: 'warn',
-        summary: 'Команда не выбрана',
-        detail: 'Сначала выберите команду для текущего вопроса.',
+        summary: this.i18n.t('quiz.noTeamSelectedSummary'),
+        detail: this.i18n.t('quiz.noTeamSelectedDetail'),
       });
       return;
     }
@@ -296,8 +308,8 @@ export class QuizTopicsPanelComponent {
     if (!this.selectedTeamId) {
       this.messageService.add({
         severity: 'warn',
-        summary: 'Команда не выбрана',
-        detail: 'Сначала выберите команду для текущего вопроса.',
+        summary: this.i18n.t('quiz.noTeamSelectedSummary'),
+        detail: this.i18n.t('quiz.noTeamSelectedDetail'),
       });
       return;
     }

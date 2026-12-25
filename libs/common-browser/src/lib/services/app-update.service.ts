@@ -1,5 +1,6 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { WindowService } from './window.service';
+import { I18nService } from './i18n.service';
 
 export interface AppUpdateStatusPayload {
   type:
@@ -20,13 +21,40 @@ export interface AppUpdateStatusPayload {
 @Injectable({ providedIn: 'root' })
 export class AppUpdateService {
   private readonly winSrv = inject(WindowService);
+  private readonly i18n = inject(I18nService);
 
+  private readonly statusType = signal<AppUpdateStatusPayload['type'] | 'idle'>('idle');
   readonly isDownloading = signal(false);
   readonly downloadPercent = signal(0);
   readonly isUpdateDownloaded = signal(false);
   readonly updateVersion = signal<string | null>(null);
-  readonly statusLabel = signal<string>('Проверить обновления');
   readonly errorMessage = signal<string | null>(null);
+  readonly statusLabel = computed<string>(() => {
+    switch (this.statusType()) {
+      case 'initialized':
+      case 'checking-for-update':
+        return this.i18n.t('settings.updates.checking');
+      case 'update-available': {
+        const version = this.updateVersion();
+        return version
+          ? this.i18n.t('settings.updates.downloadingVersion', { version })
+          : this.i18n.t('settings.updates.downloadingGeneric');
+      }
+      case 'download-progress':
+        return this.i18n.t('settings.updates.downloading', {
+          percent: this.downloadPercent(),
+        });
+      case 'update-downloaded':
+        return this.i18n.t('settings.updates.downloaded');
+      case 'update-not-available':
+        return this.i18n.t('settings.updates.upToDate');
+      case 'error':
+        return this.i18n.t('settings.updates.error');
+      case 'idle':
+      default:
+        return this.i18n.t('settings.updates.checkUpdates');
+    }
+  });
 
   constructor() {
     this.init();
@@ -53,32 +81,31 @@ export class AppUpdateService {
     switch (status.type) {
       case 'initialized':
       case 'checking-for-update':
+        this.statusType.set(status.type);
         this.isDownloading.set(true);
         this.errorMessage.set(null);
-        this.statusLabel.set('Проверка обновлений...');
         break;
 
       case 'update-available':
+        this.statusType.set('update-available');
         this.isDownloading.set(true);
         this.errorMessage.set(null);
         if (status.version) {
           this.updateVersion.set(status.version);
         }
-        this.statusLabel.set(
-          status.version ? `Загрузка обновления v${status.version}...` : 'Загрузка обновления...'
-        );
         break;
 
       case 'download-progress': {
+        this.statusType.set('download-progress');
         this.isDownloading.set(true);
         this.errorMessage.set(null);
         const pct = status.percent ?? 0;
         this.downloadPercent.set(pct);
-        this.statusLabel.set(`Загрузка: ${pct}%`);
         break;
       }
 
       case 'update-downloaded':
+        this.statusType.set('update-downloaded');
         this.isDownloading.set(false);
         this.isUpdateDownloaded.set(true);
         this.downloadPercent.set(100);
@@ -86,29 +113,28 @@ export class AppUpdateService {
         if (status.version) {
           this.updateVersion.set(status.version);
         }
-        this.statusLabel.set('Обновление скачано');
         break;
 
       case 'update-not-available':
+        this.statusType.set('update-not-available');
         this.isDownloading.set(false);
         this.isUpdateDownloaded.set(false);
         this.downloadPercent.set(0);
         this.errorMessage.set(null);
-        this.statusLabel.set('Обновлений нет');
         break;
 
       case 'error':
+        this.statusType.set('error');
         this.isDownloading.set(false);
         this.downloadPercent.set(0);
-        this.errorMessage.set(status.message ?? 'Ошибка обновления');
-        this.statusLabel.set('Ошибка обновления');
+        this.errorMessage.set(status.message ?? this.i18n.t('settings.updates.error'));
         break;
     }
   }
 
   checkForUpdates() {
+    this.statusType.set('checking-for-update');
     this.isDownloading.set(true);
-    this.statusLabel.set('Проверка обновлений...');
     this.winSrv.electronContext.checkForAppUpdates();
   }
 

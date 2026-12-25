@@ -21,7 +21,7 @@ import { AssetDto, Presentation } from '@lyri-cast/entities';
 import { Observable, forkJoin, map, switchMap, tap } from 'rxjs';
 import { AssetClipboardService } from './asset-clipboard.service';
 import { RouterModule } from '@angular/router';
-import { FreeSlidePages, Pages } from '@lyri-cast/common-browser';
+import { FreeSlidePages, I18nService, Pages, TranslatePipe } from '@lyri-cast/common-browser';
 
 type AssetGalleryItem = {
   asset: AssetDto;
@@ -79,6 +79,7 @@ type TreeSelectionState = {
     GalleriaModule,
     TreeTableModule,
     RouterModule,
+    TranslatePipe,
   ],
   providers: [AssetClipboardService, ConfirmationService, MessageService],
   templateUrl: './asset-management.component.html',
@@ -91,6 +92,7 @@ export class AssetManagementComponent implements OnInit {
   private readonly assetClipboardService = inject(AssetClipboardService);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly messageService = inject(MessageService);
+  private readonly i18n = inject(I18nService);
 
   assets = signal<AssetDto[]>([]);
   assetTree = signal<TreeNode<AssetTreeRow>[]>([]);
@@ -137,8 +139,8 @@ export class AssetManagementComponent implements OnInit {
         this.loading.set(false);
         this.messageService.add({
           severity: 'error',
-          summary: 'Load failed',
-          detail: 'Unable to load assets.',
+          summary: this.i18n.t('assets.loadErrorSummary'),
+          detail: this.i18n.t('assets.loadErrorDetail'),
           life: 5000,
         });
       },
@@ -171,12 +173,16 @@ export class AssetManagementComponent implements OnInit {
   }
 
   getAssetReferenceLabel(reference: AssetReference): string {
-    const kind = reference.kind === 'preview' ? 'preview' : 'content';
+    const kind = this.i18n.t(
+      reference.kind === 'preview' ? 'assets.previewKind' : 'assets.contentKind'
+    );
     return `${reference.presentationTitle} / ${reference.slideName} (${kind})`;
   }
 
   getAssetReferenceShortLabel(reference: AssetReference): string {
-    const kind = reference.kind === 'preview' ? 'preview' : 'content';
+    const kind = this.i18n.t(
+      reference.kind === 'preview' ? 'assets.previewKind' : 'assets.contentKind'
+    );
     return `${reference.slideName} (${kind})`;
   }
 
@@ -244,18 +250,18 @@ export class AssetManagementComponent implements OnInit {
       );
       this.messageService.add({
         severity: 'success',
-        summary: 'Copied',
-        detail: `${asset.originalName} copied to clipboard.`,
+        summary: this.i18n.t('assets.copiedSummary'),
+        detail: this.i18n.t('assets.copiedDetail', { name: asset.originalName }),
         life: 3000,
       });
     } catch (error) {
       this.messageService.add({
         severity: 'error',
-        summary: 'Copy failed',
+        summary: this.i18n.t('assets.copyFailedSummary'),
         detail:
           error instanceof Error
             ? error.message
-            : 'Unable to copy image to clipboard.',
+            : this.i18n.t('assets.copyFailedDetail'),
         life: 5000,
       });
     }
@@ -275,8 +281,8 @@ export class AssetManagementComponent implements OnInit {
     forkJoin(uploadObservables).subscribe(() => {
       this.messageService.add({
         severity: 'success',
-        summary: 'Success',
-        detail: `${files.length} file(s) uploaded.`,
+        summary: this.i18n.t('common.success'),
+        detail: this.i18n.t('assets.uploadedDetail', { count: files.length }),
         life: 3000,
       });
       this.loadAssets(); // Refresh the list
@@ -289,10 +295,12 @@ export class AssetManagementComponent implements OnInit {
     this.confirmationService.confirm({
       key: 'popup',
       target: event.currentTarget ?? undefined,
-      message: `Удалить выбранные вложения (${selectedAssets.length})? Действие нельзя отменить.`,
+      message: this.i18n.t('assets.confirmDeleteSelected', {
+        count: selectedAssets.length,
+      }),
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Удалить',
-      rejectLabel: 'Отмена',
+      acceptLabel: this.i18n.t('common.delete'),
+      rejectLabel: this.i18n.t('common.cancel'),
       acceptButtonStyleClass: 'p-button-danger',
       accept: () => {
         this.deleteSelectedAssets();
@@ -304,11 +312,10 @@ export class AssetManagementComponent implements OnInit {
     this.confirmationService.confirm({
       key: 'popup',
       target: event.currentTarget ?? undefined,
-      message:
-        'Вы точно хотите удалить все вложения, не привязанные к объектам? Действие нельзя отменить.',
+      message: this.i18n.t('assets.confirmDeleteUnused'),
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Удалить',
-      rejectLabel: 'Отмена',
+      acceptLabel: this.i18n.t('common.delete'),
+      rejectLabel: this.i18n.t('common.cancel'),
       acceptButtonStyleClass: 'p-button-danger',
       accept: () => {
         this.deleteUnusedAssetsAfterScan();
@@ -328,12 +335,13 @@ export class AssetManagementComponent implements OnInit {
     this.confirmationService.confirm({
       key: 'popup',
       target: event.currentTarget ?? undefined,
-      message:
-        `Удалить ${groupAssets.length} вложений из хранилища для группы ` +
-        `"${group.name}"? Если они используются в других местах, ссылки на них перестанут работать.`,
+      message: this.i18n.t('assets.confirmDeleteGroup', {
+        count: groupAssets.length,
+        name: group.name,
+      }),
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Удалить',
-      rejectLabel: 'Отмена',
+      acceptLabel: this.i18n.t('common.delete'),
+      rejectLabel: this.i18n.t('common.cancel'),
       acceptButtonStyleClass: 'p-button-danger',
       accept: () => {
         this.deleteAssetGroup(groupAssets);
@@ -363,8 +371,8 @@ export class AssetManagementComponent implements OnInit {
         if (unusedAssets.length === 0) {
           this.messageService.add({
             severity: 'info',
-            summary: 'Nothing to delete',
-            detail: 'There are no unused assets.',
+            summary: this.i18n.t('assets.nothingToDeleteSummary'),
+            detail: this.i18n.t('assets.nothingToDeleteDetail'),
             life: 3000,
           });
           return;
@@ -376,8 +384,8 @@ export class AssetManagementComponent implements OnInit {
         this.loading.set(false);
         this.messageService.add({
           severity: 'error',
-          summary: 'Scan failed',
-          detail: 'Unable to find unused assets.',
+          summary: this.i18n.t('assets.scanFailedSummary'),
+          detail: this.i18n.t('assets.scanFailedDetail'),
           life: 5000,
         });
       },
@@ -388,10 +396,12 @@ export class AssetManagementComponent implements OnInit {
     this.confirmationService.confirm({
       key: 'popup',
       target: event.currentTarget ?? undefined,
-      message: `Удалить вложение "${asset.originalName}"? Действие нельзя отменить.`,
+      message: this.i18n.t('assets.confirmDeleteAsset', {
+        name: asset.originalName,
+      }),
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Удалить',
-      rejectLabel: 'Отмена',
+      acceptLabel: this.i18n.t('common.delete'),
+      rejectLabel: this.i18n.t('common.cancel'),
       acceptButtonStyleClass: 'p-button-danger',
       accept: () => {
         this.deleteAsset(asset);
@@ -414,8 +424,10 @@ export class AssetManagementComponent implements OnInit {
         switchMap(() => {
           this.messageService.add({
             severity: 'success',
-            summary: 'Deleted',
-            detail: `${idsToDelete.length} assets deleted.`,
+            summary: this.i18n.t('assets.deletedSummary'),
+            detail: this.i18n.t('assets.deletedCountDetail', {
+              count: idsToDelete.length,
+            }),
             life: 3000,
           });
           return this.refreshAssets();
@@ -429,16 +441,16 @@ export class AssetManagementComponent implements OnInit {
   private deleteUnusedAssets(unusedAssets: AssetDto[]): void {
     this.deleteAssets(
       unusedAssets,
-      `${unusedAssets.length} unused assets deleted.`,
-      'Unable to delete unused assets.'
+      this.i18n.t('assets.deletedUnusedDetail', { count: unusedAssets.length }),
+      this.i18n.t('assets.deleteUnusedError')
     );
   }
 
   private deleteAssetGroup(groupAssets: AssetDto[]): void {
     this.deleteAssets(
       groupAssets,
-      `${groupAssets.length} group assets deleted.`,
-      'Unable to delete asset group.'
+      this.i18n.t('assets.deletedGroupDetail', { count: groupAssets.length }),
+      this.i18n.t('assets.deleteGroupError')
     );
   }
 
@@ -463,7 +475,7 @@ export class AssetManagementComponent implements OnInit {
         switchMap(() => {
           this.messageService.add({
             severity: 'success',
-            summary: 'Deleted',
+            summary: this.i18n.t('assets.deletedSummary'),
             detail: successDetail,
             life: 3000,
           });
@@ -480,7 +492,7 @@ export class AssetManagementComponent implements OnInit {
           this.loading.set(false);
           this.messageService.add({
             severity: 'error',
-            summary: 'Delete failed',
+            summary: this.i18n.t('assets.deleteFailedSummary'),
             detail: errorDetail,
             life: 5000,
           });
@@ -535,8 +547,10 @@ export class AssetManagementComponent implements OnInit {
         switchMap(() => {
           this.messageService.add({
             severity: 'success',
-            summary: 'Deleted',
-            detail: `${asset.originalName} deleted.`,
+            summary: this.i18n.t('assets.deletedSummary'),
+            detail: this.i18n.t('assets.deletedAssetDetail', {
+              name: asset.originalName,
+            }),
             life: 3000,
           });
           return this.refreshAssets();
@@ -591,7 +605,7 @@ export class AssetManagementComponent implements OnInit {
         data: {
           type: 'presentation',
           id: presentation.id,
-          name: presentation.title || 'Untitled presentation',
+          name: presentation.title || this.i18n.t('assets.untitledPresentation'),
           assetsCount: children.length,
           slidesCount: presentation.slides.length,
           createdAt: presentation.createdAt,
@@ -611,7 +625,7 @@ export class AssetManagementComponent implements OnInit {
         data: {
           type: 'presentation',
           id: 'unlinked',
-          name: 'Not linked to presentations',
+          name: this.i18n.t('assets.unlinkedGroup'),
           assetsCount: unlinkedAssets.length,
           slidesCount: 0,
           createdAt: 0,
@@ -741,7 +755,7 @@ export class AssetManagementComponent implements OnInit {
   ): Map<string, AssetReference[]> {
     const references = new Map<string, AssetReference[]>();
     const seenReferences = new Set<string>();
-    const presentationTitle = presentation.title || 'Untitled presentation';
+    const presentationTitle = presentation.title || this.i18n.t('assets.untitledPresentation');
     const routerLink = [
       '/',
       Pages.MAIN,
@@ -751,7 +765,7 @@ export class AssetManagementComponent implements OnInit {
     ];
 
     for (const slide of presentation.slides) {
-      const slideName = slide.name || `Slide ${slide.index + 1}`;
+      const slideName = slide.name || this.i18n.t('assets.slideNumber', { number: slide.index + 1 });
       this.addAssetReferencesFromValue(
         slide.previewAssetId,
         {

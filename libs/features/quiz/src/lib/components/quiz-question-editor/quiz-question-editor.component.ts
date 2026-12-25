@@ -16,6 +16,7 @@ import { ButtonDirective, ButtonIcon } from 'primeng/button';
 import { Textarea } from 'primeng/textarea';
 import { TooltipModule } from 'primeng/tooltip';
 import { MessageService } from 'primeng/api';
+import { TranslatePipe } from '@lyri-cast/common-browser';
 
 export type QuizQuestionType = 'normal' | 'penalty' | 'bonus';
 export type QuizPenaltyMode = 'subtract' | 'skip';
@@ -46,6 +47,7 @@ export interface QuizQuestionViewModel {
     Textarea,
     TooltipModule,
     ButtonIcon,
+    TranslatePipe,
   ],
   templateUrl: './quiz-question-editor.component.html',
   styleUrl: './quiz-question-editor.component.scss',

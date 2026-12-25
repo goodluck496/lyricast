@@ -3,12 +3,12 @@
 }
 
 @if (windowChrome.enabled()) {
-  <div class="window-controls" role="group" aria-label="Управление окном">
+  <div class="window-controls" role="group" [attr.aria-label]="'shell.windowControls' | translate">
     <button pButton type="button" icon="pi pi-minus" [text]="true" severity="secondary"
-      class="window-controls__button" aria-label="Свернуть" title="Свернуть"
+      class="window-controls__button" [attr.aria-label]="'shell.minimize' | translate" [title]="'shell.minimize' | translate"
       (click)="windowChrome.minimize()"></button>
     <button pButton type="button" icon="pi pi-times" [text]="true" severity="secondary"
-      class="window-controls__button window-controls__button--close" aria-label="Закрыть" title="Закрыть"
+      class="window-controls__button window-controls__button--close" [attr.aria-label]="'common.close' | translate" [title]="'common.close' | translate"
       (click)="windowChrome.close()"></button>
   </div>
 }

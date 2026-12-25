@@ -2,14 +2,14 @@
   <p-accordion-panel value="bibles">
     <p-accordion-header>
       <div class="bible-dicts__accordion-header">
-        <span>{{ title }}</span>
+        <span>{{ title || ('dictionaries.bibleTranslationsTitle' | translate) }}</span>
         <div class="bible-dicts__accordion-actions">
           <p-button
             severity="secondary"
             [disabled]="bibleDictionariesLoading"
             (onClick)="onReloadBibleDictionaries($event)"
-            title="Обновить список переводов"
-            ariaLabel="Обновить список переводов"
+            [title]="'dictionaries.reloadBibles' | translate"
+            [ariaLabel]="'dictionaries.reloadBibles' | translate"
           >
             @if (bibleDictionariesLoading) {
               <p-progress-spinner
@@ -18,7 +18,7 @@
               ></p-progress-spinner>
             } @else {
               <i class="pi pi-refresh" pButtonIcon></i>
-              <span pButtonLabel>Обновить</span>
+              <span pButtonLabel>{{ 'common.refresh' | translate }}</span>
             }
           </p-button>
 
@@ -27,10 +27,10 @@
             [loading]="bibleDictionariesClearBusy"
             [disabled]="bibleDictionariesLoading || bibleDictionariesClearBusy"
             (onClick)="onClearBibleDictionaries($event)"
-            title="Очистить загруженные переводы"
-            ariaLabel="Очистить загруженные переводы"
+            [title]="'dictionaries.clearBibles' | translate"
+            [ariaLabel]="'dictionaries.clearBibles' | translate"
           >
-            <span pButtonLabel>Очистить</span>
+            <span pButtonLabel>{{ 'common.clear' | translate }}</span>
           </p-button>
         </div>
       </div>
@@ -44,7 +44,7 @@
               type="text"
               pInputText
               [(ngModel)]="searchQuery"
-              placeholder="Поиск по названию, языку или коду..."
+              [placeholder]="'dictionaries.searchBiblesPlaceholder' | translate"
               class="w-full"
             />
           </p-iconfield>
@@ -69,7 +69,7 @@
               class="bible-dicts__card"
               [class.bible-dicts__card--missing]="!card.isInstalled"
             >
-              <lyri-song-dictionary-card [db]="toDatabaseInfo(card)" [size]="'sm'" countLabel="книг">
+              <lyri-song-dictionary-card [db]="toDatabaseInfo(card)" [size]="'sm'" countKind="books">
                 <div cardActions class="bible-dicts__actions">
                   @if (card.needsUpdate) {
                     <p-button
@@ -77,8 +77,8 @@
                       severity="warn"
                       [disabled]="isBusy"
                       (onClick)="onInstallOrUpdateDictionary($event, card)"
-                      title="Обновить перевод"
-                      ariaLabel="Обновить перевод"
+                      [title]="'dictionaries.updateTranslation' | translate"
+                      [ariaLabel]="'dictionaries.updateTranslation' | translate"
                     >
                       <i class="pi pi-refresh" pButtonIcon></i>
                     </p-button>
@@ -90,8 +90,8 @@
                       severity="danger"
                       [disabled]="isBusy"
                       (onClick)="onDeleteDictionary($event, card)"
-                      title="Удалить перевод"
-                      ariaLabel="Удалить перевод"
+                      [title]="'dictionaries.deleteTranslation' | translate"
+                      [ariaLabel]="'dictionaries.deleteTranslation' | translate"
                     >
                       <i class="pi pi-trash" pButtonIcon></i>
                     </p-button>
@@ -102,8 +102,8 @@
                       severity="primary"
                       [disabled]="isBusy"
                       (onClick)="onInstallOrUpdateDictionary($event, card)"
-                      title="Установить перевод"
-                      ariaLabel="Установить перевод"
+                      [title]="'dictionaries.installTranslation' | translate"
+                      [ariaLabel]="'dictionaries.installTranslation' | translate"
                     >
                       <i class="pi pi-plus" pButtonIcon></i>
                     </p-button>
@@ -147,7 +147,7 @@
       }
 
       @if (!bibleDictionariesLoading && !filteredDictionaries.length) {
-        <p class="bible-dicts__empty">Доступных переводов не найдено</p>
+        <p class="bible-dicts__empty">{{ 'dictionaries.noAvailableTranslations' | translate }}</p>
       }
     </p-accordion-content>
   </p-accordion-panel>

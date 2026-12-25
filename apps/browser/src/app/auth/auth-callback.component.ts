@@ -3,20 +3,20 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { AuthStorageService } from '@lyri-cast/common-browser';
+import { AuthStorageService, I18nService, TranslatePipe } from '@lyri-cast/common-browser';
 import { AuthApiService } from '@lyri-cast/shared-browser/data-access/dictionaries';
 
 @Component({
   standalone: true,
   selector: 'lyri-auth-callback',
-  imports: [CommonModule, ButtonModule, ProgressSpinnerModule],
+  imports: [CommonModule, ButtonModule, ProgressSpinnerModule, TranslatePipe],
   template: `
     <div class="callback-container">
       <div class="callback-card">
         @if (isLoading) {
           <div class="loading-box">
             <p-progressSpinner [style]="{ width: '48px', height: '48px' }"></p-progressSpinner>
-            <p>Завершение авторизации...</p>
+            <p>{{ 'auth.completing' | translate }}</p>
           </div>
         } @else if (errorMessage) {
           <div class="error-box">
@@ -30,7 +30,7 @@ import { AuthApiService } from '@lyri-cast/shared-browser/data-access/dictionari
             }
             <div class="actions">
               <p-button
-                label="Войти под другим Google-аккаунтом"
+                [label]="'auth.retryOtherGoogle' | translate"
                 icon="pi pi-google"
                 severity="primary"
                 (onClick)="retryGoogleLogin()"
@@ -111,9 +111,10 @@ export class AuthCallbackComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly authStorage = inject(AuthStorageService);
   private readonly authApi = inject(AuthApiService);
+  private readonly i18n = inject(I18nService);
 
   isLoading = true;
-  errorTitle = 'Ошибка входа';
+  errorTitle = this.i18n.t('auth.errorTitle');
   errorMessage = '';
   userEmail = '';
 
@@ -156,14 +157,14 @@ export class AuthCallbackComponent implements OnInit {
     if (error) {
       this.isLoading = false;
       if (error === 'blocked') {
-        this.errorTitle = 'Доступ заблокирован';
-        this.errorMessage = 'Ваш аккаунт был заблокирован администратором системы.';
+        this.errorTitle = this.i18n.t('auth.blockedTitle');
+        this.errorMessage = this.i18n.t('auth.blockedMessage');
       } else if (error === 'google_oauth_not_configured') {
-        this.errorTitle = 'OAuth не настроен';
-        this.errorMessage = 'На сервере ещё не заданы ключи GOOGLE_CLIENT_ID и GOOGLE_CLIENT_SECRET.';
+        this.errorTitle = this.i18n.t('auth.oauthNotConfiguredTitle');
+        this.errorMessage = this.i18n.t('auth.oauthNotConfiguredMessage');
       } else {
-        this.errorTitle = 'Ошибка авторизации';
-        this.errorMessage = `Не удалось завершить вход через Google (${error}).`;
+        this.errorTitle = this.i18n.t('auth.authErrorTitle');
+        this.errorMessage = this.i18n.t('auth.googleFailedWithCode', { error });
       }
       return;
     }
@@ -184,7 +185,7 @@ export class AuthCallbackComponent implements OnInit {
     }
 
     this.isLoading = false;
-    this.errorMessage = 'Параметры авторизации не найдены в ответе сервера.';
+    this.errorMessage = this.i18n.t('auth.paramsMissing');
   }
 
   retryGoogleLogin(): void {

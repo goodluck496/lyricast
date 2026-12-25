@@ -1,6 +1,7 @@
 import {
   ChangeDetectorRef,
   Component,
+  computed,
   DestroyRef,
   inject,
   OnInit,
@@ -31,11 +32,13 @@ import {
   AppActions,
   AmbientBackgroundManager,
   BridgeService,
+  I18nService,
   LoadingStatusService,
   Pages,
   PageTitlesMap,
   selectAppInit,
   SettingsService,
+  TranslatePipe,
   UserSettingsService,
 } from '@lyri-cast/common-browser';
 import { SnowfallManager } from '../services/common/snowfall.service';
@@ -60,6 +63,7 @@ import { WindowChromeService } from './window-chrome.service';
     ExportNotificationsComponent,
     TourPrimeNgModule,
     ButtonDirective,
+    TranslatePipe,
   ],
   selector: 'lyri-root',
   templateUrl: './app.component.html',
@@ -75,6 +79,7 @@ export class AppComponent implements OnInit {
   snowfall = inject(SnowfallManager);
   ambientBackground = inject(AmbientBackgroundManager);
   userSettings = inject(UserSettingsService);
+  readonly i18n = inject(I18nService);
   readonly windowChrome = inject(WindowChromeService);
 
   cdr = inject(ChangeDetectorRef);
@@ -92,24 +97,26 @@ export class AppComponent implements OnInit {
 
   activePage?: MenuItem;
 
-  pages: MenuItem[] = [
+  readonly pages = computed<MenuItem[]>(() => [
     {
       routerLink: ['./', Pages.BIBLE],
-      label: PageTitlesMap.get(Pages.BIBLE) || Pages.BIBLE,
+      label: this.i18n.t('nav.bible'),
     },
     {
       routerLink: ['./', Pages.SONGS],
-      label: PageTitlesMap.get(Pages.SONGS) || Pages.SONGS,
+      label: this.userSettings.newSongsEnabled()
+        ? this.i18n.t('nav.songsNew')
+        : this.i18n.t('nav.songs'),
     },
     {
       routerLink: ['./', Pages.PROGRAMS],
-      label: PageTitlesMap.get(Pages.PROGRAMS) || Pages.PROGRAMS,
+      label: this.i18n.t('nav.programs'),
     },
     {
       routerLink: ['./', Pages.TEST],
       label: PageTitlesMap.get(Pages.TEST) || Pages.TEST,
     },
-  ];
+  ]);
 
   private readonly windowTypeReady = this.bridge.windowSrv.electronContext.getWindowType();
   isNotCastingPage$ = combineLatest([
@@ -183,6 +190,8 @@ export class AppComponent implements OnInit {
     const appearanceReady = this.userSettings
       .loadAndApplyAppearance()
       .then((settings) => {
+        this.i18n.applyLoadedLanguage(settings?.language);
+
         if (settings && typeof settings.snowEnabled === 'boolean') {
           this.snowfall.applyInitialEnabled(settings.snowEnabled);
         }
@@ -206,12 +215,13 @@ export class AppComponent implements OnInit {
         this.snowfall.ensureRunning();
       })
       .catch(() => {
+        this.i18n.markReady();
         this.snowfall.ensureRunning();
       });
 
     Promise.all([this.settingsSrv.init(), appearanceReady, document.fonts.ready])
       .then(() => this.startup.finishSettings())
-      .catch(() => this.startup.fail('Не удалось загрузить настройки приложения. Повторите запуск.'));
+      .catch(() => this.startup.fail(this.i18n.t('startup.settingsLoadError')));
 
     this.windowTypeReady.then(type => {
       if (type !== AppWindowTypes.MAIN) return;
@@ -220,8 +230,8 @@ export class AppComponent implements OnInit {
         songs: this.songsApi.getAllSongBooks(),
       }))
         .then(() => this.startup.finishDictionaries())
-        .catch(() => this.startup.fail('Не удалось загрузить справочники. Повторите запуск.'));
-    }).catch(() => this.startup.fail('Не удалось определить окно приложения. Повторите запуск.'));
+        .catch(() => this.startup.fail(this.i18n.t('startup.dictionariesLoadError')));
+    }).catch(() => this.startup.fail(this.i18n.t('startup.windowTypeError')));
 
     this.store
       .select(selectAppInit)

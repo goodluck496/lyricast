@@ -22,6 +22,7 @@ import { EmptyStateComponent } from '@lyri-cast/ui-lib';
 import { Store } from '@ngrx/store';
 import { selectSelectedHistoryKey } from '../../store';
 import { TourPrimeNgModule } from 'ngx-ui-tour-primeng';
+import { TranslatePipe } from '@lyri-cast/common-browser';
 
 @Component({
   selector: 'lyri-navigator-history',
@@ -35,6 +36,7 @@ import { TourPrimeNgModule } from 'ngx-ui-tour-primeng';
     NgScrollbar,
     EmptyStateComponent,
     TourPrimeNgModule,
+    TranslatePipe,
   ],
   templateUrl: './navigator-history.component.html',
   styleUrl: './navigator-history.component.scss',

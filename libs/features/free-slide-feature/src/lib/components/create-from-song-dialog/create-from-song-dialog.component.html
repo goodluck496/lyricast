@@ -1,5 +1,5 @@
 <p-dialog
-  header="Создать из песни"
+  [header]="'freeSlides.createFromSong' | translate"
   [visible]="true"
   [modal]="true"
   [closable]="true"
@@ -12,7 +12,7 @@
   <div class="dialog__body">
     <div class="form-grid">
       <div class="form-grid__item">
-        <label>Справочник</label>
+        <label>{{ 'freeSlides.songBook' | translate }}</label>
         <p-select
           [options]="songBooksDict"
           optionLabel="title"
@@ -22,7 +22,7 @@
       </div>
 
       <div class="form-grid__item">
-        <label>Разделить блоки</label>
+        <label>{{ 'freeSlides.splitBlocks' | translate }}</label>
         <p-select
           [options]="splitOptions"
           [ngModel]="splitCount()"
@@ -34,7 +34,7 @@
     </div>
 
     <div class="row">
-      <label>Песня</label>
+      <label>{{ 'freeSlides.song' | translate }}</label>
       <lyri-list-box
         [items]="(currentSongsList$ | async) || []"
         [formControl]="selectedSongControl"
@@ -54,7 +54,7 @@
   </div>
 
   <ng-template pTemplate="footer">
-    <button pButton type="button" (click)="onCancel()">Отмена</button>
-    <button pButton type="button" severity="success" (click)="onCreate()" [disabled]="!(fullSong$ | async)">Создать</button>
+    <button pButton type="button" (click)="onCancel()">{{ 'common.cancel' | translate }}</button>
+    <button pButton type="button" severity="success" (click)="onCreate()" [disabled]="!(fullSong$ | async)">{{ 'common.create' | translate }}</button>
   </ng-template>
 </p-dialog>

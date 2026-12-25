@@ -2,6 +2,6 @@
   @if (ndiPreviewUrl() ?? (previewUrl$ | async); as url) {
     <img [src]="url" alt="preview" />
   } @else {
-    <div class="placeholder">Нет превью</div>
+    <div class="placeholder">{{ 'common.noPreview' | translate }}</div>
   }
 </div>

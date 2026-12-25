@@ -28,6 +28,7 @@ import {
 import {
   CastingAppearanceService,
   LyriFitTextDirective,
+  TranslatePipe,
 } from '@lyri-cast/common-browser';
 import {
   BibleActions,
@@ -46,7 +47,7 @@ import {
 @Component({
   selector: 'lyri-bible-casting-preview',
   standalone: true,
-  imports: [CommonModule, LyriFitTextDirective, BibleVerseContextComponent],
+  imports: [CommonModule, LyriFitTextDirective, BibleVerseContextComponent, TranslatePipe],
   templateUrl: './bible-casting-preview.component.html',
   styleUrl: './bible-casting-preview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

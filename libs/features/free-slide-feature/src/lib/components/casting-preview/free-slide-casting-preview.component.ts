@@ -21,7 +21,7 @@ import {
 } from 'rxjs';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { Store } from '@ngrx/store';
-import { SettingsService, WindowService } from '@lyri-cast/common-browser';
+import { SettingsService, TranslatePipe, WindowService } from '@lyri-cast/common-browser';
 import type { NdiPreviewCursor, NdiPreviewFrame } from '@lyri-cast/common-electron';
 import {
   selectFreeSlideCastingPaused,
@@ -36,7 +36,7 @@ import { TextSlidePreviewHelper } from '../../utils/text-slide-preview.helper';
 @Component({
   selector: 'lyri-free-slide-casting-preview',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, TranslatePipe],
   templateUrl: './free-slide-casting-preview.component.html',
   styleUrl: './free-slide-casting-preview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

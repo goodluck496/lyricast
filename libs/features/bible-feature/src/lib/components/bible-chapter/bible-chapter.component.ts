@@ -35,6 +35,7 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { ButtonModule } from 'primeng/button';
 import { HighlighterPipe } from '@lyri-cast/ui-lib';
+import { TranslatePipe } from '@lyri-cast/common-browser';
 
 @Component({
   selector: 'lyri-bible-chapter',
@@ -48,6 +49,7 @@ import { HighlighterPipe } from '@lyri-cast/ui-lib';
     InputIconModule,
     ButtonModule,
     HighlighterPipe,
+    TranslatePipe,
   ],
   templateUrl: './bible-chapter.component.html',
   styleUrl: './bible-chapter.component.scss',

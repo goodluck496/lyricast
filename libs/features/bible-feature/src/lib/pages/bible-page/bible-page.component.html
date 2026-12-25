@@ -35,7 +35,7 @@
           </ng-template>
           <button
             (click)="onChangeBookDisplayStyle()"
-            [attr.aria-label]="booksLikeList ? 'Показать книги плиткой' : 'Показать книги списком'"
+            [attr.aria-label]="booksLikeList ? ('bible.showBooksAsGrid' | translate) : ('bible.showBooksAsList' | translate)"
             class="bible-books-toolbar__view-button"
             pButton
             type="button"
@@ -129,7 +129,7 @@
       <div class="list-search-wrapper list-search-wrapper__chapters">
         <div class="list-search-block" tourAnchor="bible:chapter">
           <div class="list-search-block__header">
-            Главы
+            {{ 'bible.chapters' | translate }}
           </div>
 
           <lyri-list-box [formControl]="bibleFormGroup.controls.chapter" [items]="(chapterList$ | async) || []"

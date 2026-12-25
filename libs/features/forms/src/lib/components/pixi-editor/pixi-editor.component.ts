@@ -6,6 +6,7 @@ import {
   AfterViewInit,
   ChangeDetectorRef,
   Component,
+  effect,
   ElementRef,
   HostBinding,
   inject,
@@ -78,6 +79,7 @@ import { SceneViewportService } from './services/scene-viewport.service';
 import { NgScrollbarExt } from 'ngx-scrollbar';
 import { DialogModule } from 'primeng/dialog';
 import { AssetPickerComponent } from '@lyri-cast/asset-management';
+import { I18nService } from '@lyri-cast/common-browser';
 import { AssetDto } from '@lyri-cast/entities';
 
 
@@ -177,6 +179,11 @@ export class PixiSlideEditorV2Component
   private readonly dialog = inject(DialogService);
   private readonly assetStorage = inject(AssetStorageService);
   private readonly overlayService = inject(OverlayService);
+  private readonly i18n = inject(I18nService);
+  private readonly syncContextMenuLanguageEffect = effect(() => {
+    this.i18n.language();
+    this.ctxMenu?.refreshLabels();
+  });
 
   // Plugin instances provided via DI multi-token
   private plugins = inject(EDITOR_PLUGINS);
@@ -306,7 +313,7 @@ export class PixiSlideEditorV2Component
     this.removeColorPickerKeyGuard?.();
     this.destroy$.next();
     this.destroy$.complete();
-    this.ctxMenu?.close();
+    this.ctxMenu?.destroy();
     this.overlay.teardownEditor();
     this.overlay.detachIframe();
     this.nodeBadges.clear();
@@ -933,7 +940,8 @@ export class PixiSlideEditorV2Component
     this.ctxMenu = new ContextMenuService(
       this.hostRef.nativeElement,
       this.bus,
-      this.store
+      this.store,
+      (key) => this.i18n.t(key)
     );
 
     // Инициализируем размеры сцены сразу после создания app

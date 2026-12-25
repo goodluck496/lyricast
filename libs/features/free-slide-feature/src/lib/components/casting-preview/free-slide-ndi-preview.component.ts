@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { SettingsService, WindowService } from '@lyri-cast/common-browser';
+import { SettingsService, TranslatePipe, WindowService } from '@lyri-cast/common-browser';
 import type { NdiPreviewCursor, NdiPreviewFrame, NdiPreviewInput } from '@lyri-cast/common-electron';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -12,29 +12,29 @@ import { EMPTY, exhaustMap, switchMap, timer } from 'rxjs';
 @Component({
   selector: 'lyri-free-slide-ndi-preview',
   standalone: true,
-  imports: [ButtonModule, DialogModule, FormsModule, SelectModule, TooltipModule],
+  imports: [ButtonModule, DialogModule, FormsModule, SelectModule, TooltipModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (available && channels().length) {
-      <p-button label="NDI" icon="pi pi-desktop" ariaLabel="Интерактивное превью NDI"
-        pTooltip="Интерактивное превью NDI" tooltipPosition="top"
+      <p-button label="NDI" icon="pi pi-desktop" [ariaLabel]="'freeSlides.ndiPreviewTitle' | translate"
+        [pTooltip]="'freeSlides.ndiPreviewTitle' | translate" tooltipPosition="top"
         severity="secondary" (onClick)="setVisible(true)" />
     }
-    <p-dialog header="Интерактивное превью NDI" [modal]="true" [draggable]="false"
+    <p-dialog [header]="'freeSlides.ndiPreviewTitle' | translate" [modal]="true" [draggable]="false"
       [style]="{ width: 'min(960px, 94vw)' }" [visible]="visible()"
       (visibleChange)="setVisible($event)">
       @if (channels().length > 1) {
-        <p-select ariaLabel="Канал NDI" [options]="channels()" optionLabel="name" optionValue="id"
+        <p-select [ariaLabel]="'freeSlides.ndiChannelAria' | translate" [options]="channels()" optionLabel="name" optionValue="id"
           [ngModel]="channelId()" (ngModelChange)="selectChannel($event)" />
       }
       @if (picture(); as frame) {
-        <img class="ndi-preview" [src]="frame" alt="Изображение с NDI-канала"
+        <img class="ndi-preview" [src]="frame" [alt]="'freeSlides.ndiImageAlt' | translate"
           draggable="false" (pointerenter)="move($event)" (pointermove)="move($event)"
           (pointerdown)="down($event)" (pointerup)="up($event)"
           (pointercancel)="release()" (lostpointercapture)="release()" (wheel)="wheel($event)" />
-        <p>Кликни по видео, чтобы открыть управление YouTube. Меню плеера видно в эфире.</p>
+        <p>{{ 'freeSlides.ndiYoutubeHint' | translate }}</p>
       } @else {
-        <p role="status">Ожидаю изображение Free Slide на выбранном NDI-канале.</p>
+        <p role="status">{{ 'freeSlides.ndiWaiting' | translate }}</p>
       }
     </p-dialog>
   `,

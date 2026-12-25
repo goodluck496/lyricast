@@ -1,6 +1,7 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable, InjectionToken, Optional } from '@angular/core';
 import { BASE_API_TOKEN } from '@lyri-cast/common';
+import { I18nService } from '@lyri-cast/common-browser';
 import { BehaviorSubject, Subscription, timer } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 
@@ -40,6 +41,7 @@ export class ExportJobsService {
   private readonly explicitBase = inject(DICTIONARIES_API_BASE, { optional: true });
   private readonly baseApiToken = inject(BASE_API_TOKEN, { optional: true });
   private readonly http = inject(HttpClient);
+  private readonly i18n = inject(I18nService);
 
   private readonly jobs$ = new BehaviorSubject<ExportJobView[]>([]);
   private readonly polls = new Map<string, Subscription>();
@@ -167,7 +169,7 @@ export class ExportJobsService {
     const message =
       err && typeof err === 'object' && 'message' in err
         ? String((err as any).message)
-        : 'Ошибка экспорта';
+        : this.i18n.t('exportNotifications.exportError');
     const updated = this.jobs$.value.map((j) =>
       j.jobId === jobId
         ? {

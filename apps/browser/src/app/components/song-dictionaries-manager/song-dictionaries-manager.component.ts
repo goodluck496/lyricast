@@ -26,7 +26,7 @@ import {
 import { SongDatabaseInfoDto } from '@lyri-cast/entities';
 import { SongDictionaryCardComponent } from '@lyri-cast/ui-lib';
 import { RouteReuseStrategy } from '@angular/router';
-import { Pages } from '@lyri-cast/common-browser';
+import { I18nService, Pages, TranslatePipe } from '@lyri-cast/common-browser';
 import { CustomReuseStrategy } from '../../../services/common/router-reuse.strategy';
 import {
   ExportJobView,
@@ -48,6 +48,7 @@ import {
     ProgressBarModule,
     SongDictionaryCardComponent,
     SharedModule,
+    TranslatePipe,
   ],
   templateUrl: './song-dictionaries-manager.component.html',
   styleUrl: './song-dictionaries-manager.component.scss',
@@ -59,9 +60,10 @@ export class SongDictionariesManagerComponent implements OnInit, OnDestroy {
   private readonly confirmationService = inject(ConfirmationService);
   private readonly routeReuse = inject(RouteReuseStrategy);
   private readonly exportJobs = inject(ExportJobsService);
+  private readonly i18n = inject(I18nService);
   private readonly destroy$ = new Subject<void>();
 
-  @Input() title = 'Песни';
+  @Input() title?: string;
   @Input() autoLoad = false;
 
   @Output() authCancelled = new EventEmitter<void>();
@@ -278,8 +280,8 @@ export class SongDictionariesManagerComponent implements OnInit, OnDestroy {
       key: 'song-dicts',
       target: targetElement,
       message,
-      acceptLabel: 'Да',
-      rejectLabel: 'Нет',
+      acceptLabel: this.i18n.t('common.yes'),
+      rejectLabel: this.i18n.t('common.no'),
       rejectButtonProps: { severity: 'secondary' },
       acceptButtonProps: { severity: 'danger' },
       accept: acceptAction,
@@ -295,7 +297,7 @@ export class SongDictionariesManagerComponent implements OnInit, OnDestroy {
     event.stopPropagation();
     this.showConfirmation(
       event,
-      'Удалить все скачанные справочники? Встроенные справочники удалены не будут.',
+      this.i18n.t('dictionaries.confirmClearSongs'),
       () => void this.clearSongDictionaries()
     );
   }
@@ -304,17 +306,20 @@ export class SongDictionariesManagerComponent implements OnInit, OnDestroy {
     event.stopPropagation();
     this.showConfirmation(
       event,
-      `Удалить справочник "${card.title}"?`,
+      this.i18n.t('dictionaries.confirmDeleteSong', { title: card.title }),
       () => void this.deleteDictionary(card)
     );
   }
 
   onInstallOrUpdateDictionary(event: Event, card: SongDictionaryCardDto): void {
     event.stopPropagation();
-    const actionLabel = card.isInstalled ? 'обновить' : 'установить';
     this.showConfirmation(
       event,
-      `Вы уверены, что хотите ${actionLabel} справочник? Загрузка может занять некоторое время.`,
+      this.i18n.t(
+        card.isInstalled
+          ? 'dictionaries.confirmUpdateSong'
+          : 'dictionaries.confirmInstallSong'
+      ),
       () => void this.installOrUpdateDictionary(card)
     );
   }

@@ -11,6 +11,7 @@ import { BibleApiService } from '@lyri-cast/data-access-bible';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ButtonModule } from 'primeng/button';
 import { map } from 'rxjs';
+import { TranslatePipe } from '@lyri-cast/common-browser';
 import { SongDictionariesManagerComponent } from '../../components/song-dictionaries-manager/song-dictionaries-manager.component';
 import { BibleDictionariesManagerComponent } from '../../components/bible-dictionaries-manager/bible-dictionaries-manager.component';
 
@@ -20,6 +21,7 @@ import { BibleDictionariesManagerComponent } from '../../components/bible-dictio
   imports: [
     CommonModule,
     ButtonModule,
+    TranslatePipe,
     SongDictionariesManagerComponent,
     BibleDictionariesManagerComponent,
   ],

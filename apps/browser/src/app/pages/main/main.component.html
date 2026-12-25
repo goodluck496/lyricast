@@ -4,7 +4,7 @@
 
   <div class="page__menu">
     <div class="page__menu-main">
-      @for (page of pages(); track page.label) {
+      @for (page of pages(); track page.routerLink?.join('/') ?? $index) {
         @if (page.visible) {
           @if (!page.disabled) {
             @if (getMenuAnchorId(page); as anchorId) {
@@ -85,8 +85,8 @@
         class="page__menu-footer-button"
         type="button"
         (click)="onHelpClick()"
-        aria-label="Онбординг"
-        title="Онбординг"
+        [attr.aria-label]="'shell.onboarding' | translate"
+        [title]="'shell.onboarding' | translate"
       >
         ?
       </button>
@@ -117,7 +117,7 @@
       class="page__resizer"
       [class.page__resizer--active]="isResizingSidebar()"
       (mousedown)="startSidebarResize($event)"
-      title="Потяните для изменения ширины сайдбара"
+      [title]="'shell.resizeSidebar' | translate"
     ></div>
     <div
       class="page__sidebar"
@@ -143,19 +143,19 @@
       (mouseleave)="onOverlayMouseLeave()"
     >
       <div class="update-popup__header">
-        <span class="update-popup__title">Доступно обновление</span>
+        <span class="update-popup__title">{{ 'shell.updateAvailable' | translate }}</span>
         @if (appUpdateService.updateVersion(); as version) {
           <span class="update-popup__version">v{{ version }}</span>
         }
       </div>
       <div class="update-popup__description">
-        Новая версия скачана и готова к установке
+        {{ 'shell.updateReadyDescription' | translate }}
       </div>
       <div class="update-popup__actions">
         <button
           pButton
           type="button"
-          label="Обновить"
+          [label]="'shell.updateAction' | translate"
           icon="pi pi-refresh"
           severity="success"
           size="small"

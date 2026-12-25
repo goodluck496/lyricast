@@ -1,13 +1,13 @@
 <lyri-page-container [pagePath]="[Pages.MAIN, Pages.FREE_SLIDE_FEATURE, FreeSlidePages.MAIN]">
   <ng-template [pTemplate]="PAGE_CONTAINER_TEMPLATES.PAGE_HEADER">
-    <h2>Free-Form Presentations</h2>
+    <h2>{{ 'freeSlides.presentationsHeader' | translate }}</h2>
   </ng-template>
 
   <ng-container page-content>
     <div class="flex flex-column" style="height: 100%; width: 100%;">
       <div class="flex flex-h-center">
-        <p-splitButton label="Новая презентация" (onClick)="onCreateNew()" [model]="newPresentationOptions" severity="success"></p-splitButton>
-        <button pButton pRipple disabled class="ml-2">Создать из Книги</button>
+        <p-splitButton [label]="'freeSlides.newPresentation' | translate" (onClick)="onCreateNew()" [model]="newPresentationOptions" severity="success"></p-splitButton>
+        <button pButton pRipple disabled class="ml-2">{{ 'freeSlides.createFromBook' | translate }}</button>
         <input type="file" id="pptx-import-input" style="display: none" accept=".pptx" (change)="onImportPptxFile($event)">
       </div>
       @if (showCreateFromSong()) {
@@ -52,14 +52,14 @@
                     <h4>{{ presentation.title }}</h4>
                   }
 
-                  <p>Слайдов: {{ presentation.slides.length }}</p>
+                  <p>{{ 'freeSlides.slidesCountLabel' | translate : { count: presentation.slides.length } }}</p>
                 </div>
               </div>
             } @empty {
               <!-- Empty State -->
               <div class="empty-state">
-                <h3>No presentations yet.</h3>
-                <p>Get started by creating a new one.</p>
+                <h3>{{ 'freeSlides.noPresentationsTitle' | translate }}</h3>
+                <p>{{ 'freeSlides.noPresentationsHint' | translate }}</p>
               </div>
             }
 
@@ -71,7 +71,7 @@
     </div>
     @if (importProgress(); as progress) {
       <lyri-pptx-progress-dialog
-        header="Импорт PPTX"
+        [header]="'freeSlides.importPptx' | translate"
         [progress]="progress"
         (close)="closeImportProgress()"
       ></lyri-pptx-progress-dialog>

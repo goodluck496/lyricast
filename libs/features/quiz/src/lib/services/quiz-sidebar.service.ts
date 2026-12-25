@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import {
   BridgeService,
   DEFAULT_CASTING_PAGE_CONFIG,
+  I18nService,
   Pages,
   SettingsService,
   WindowService,
@@ -23,6 +24,7 @@ export class QuizSidebarService {
   private readonly router = inject(Router);
   private readonly messageService = inject(MessageService);
   private readonly confirmationService = inject(ConfirmationService);
+  private readonly i18n = inject(I18nService);
 
   private _selectedQuiz: QuizSummary | null = null;
 
@@ -47,8 +49,8 @@ export class QuizSidebarService {
     if (!trimmed) {
       this.messageService.add({
         severity: 'warn',
-        summary: 'Название не задано',
-        detail: 'Введите название новой викторины.',
+        summary: this.i18n.t('quiz.nameNotSetSummary'),
+        detail: this.i18n.t('quiz.nameNotSetDetail'),
       });
       return null;
     }
@@ -87,8 +89,8 @@ export class QuizSidebarService {
     if (!savedId) {
       this.messageService.add({
         severity: 'error',
-        summary: 'Ошибка сохранения',
-        detail: 'Не удалось сохранить викторину.',
+        summary: this.i18n.t('quiz.saveErrorSummary'),
+        detail: this.i18n.t('quiz.saveErrorDetail'),
       });
       return null;
     }

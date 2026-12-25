@@ -38,6 +38,7 @@ import { InputIconModule } from 'primeng/inputicon';
 import { ControlValueAccessorBaseDirective } from '../../control-value-accessor-base.directive';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HighlighterPipe } from '@lyri-cast/ui-lib';
+import { TranslatePipe } from '@lyri-cast/common-browser';
 import { IUiLyriListItem, ListBoxTemplates } from './types';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 
@@ -59,6 +60,7 @@ import { ProgressSpinnerModule } from 'primeng/progressspinner';
     IconFieldModule,
     InputIconModule,
     ProgressSpinnerModule,
+    TranslatePipe,
   ],
   templateUrl: './list-box.component.html',
   styleUrl: './list-box.component.scss',

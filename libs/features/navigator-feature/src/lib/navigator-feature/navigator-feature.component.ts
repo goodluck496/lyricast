@@ -13,6 +13,7 @@ import { NgScrollbarModule } from 'ngx-scrollbar';
 import { HistoryService } from '../services/history.service';
 import { NavigatorHistoryComponent } from '../components';
 import { TourAnchorPrimeNgDirective } from 'ngx-ui-tour-primeng';
+import { TranslatePipe } from '@lyri-cast/common-browser';
 
 @Component({
   selector: 'lyri-navigator-feature',
@@ -22,6 +23,7 @@ import { TourAnchorPrimeNgDirective } from 'ngx-ui-tour-primeng';
     NgScrollbarModule,
     NavigatorHistoryComponent,
     TourAnchorPrimeNgDirective,
+    TranslatePipe,
   ],
   templateUrl: './navigator-feature.component.html',
   styleUrl: './navigator-feature.component.scss',

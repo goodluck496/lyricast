@@ -1,5 +1,5 @@
 import { songSearchDestination } from '../../song-search-route';
-import { UserSettingsService } from '@lyri-cast/common-browser';
+import { TranslatePipe, UserSettingsService } from '@lyri-cast/common-browser';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -50,6 +50,7 @@ import { ButtonModule } from 'primeng/button';
     TabsModule,
     TooltipModule,
     ButtonModule,
+    TranslatePipe,
   ],
   templateUrl: './song-search-result.component.html',
   styleUrl: './song-search-result.component.scss',

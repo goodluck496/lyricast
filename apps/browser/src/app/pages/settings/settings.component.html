@@ -1,60 +1,116 @@
 <p-tabs [scrollable]="true" [(value)]="activeTab" class="settings-tabs">
   <p-tablist>
-    <p-tab [value]="5">Общие</p-tab>
-    <p-tab [value]="0">Выбор экрана</p-tab>
-    <p-tab [value]="1">Обновления</p-tab>
-    <p-tab [value]="2">Файлы презентаций</p-tab>
-    <p-tab [value]="3">Оформление</p-tab>
-    <p-tab [value]="4">Справочники</p-tab>
+    <p-tab [value]="5">{{ 'settings.tabs.general' | translate }}</p-tab>
+    <p-tab [value]="0">{{ 'settings.tabs.displays' | translate }}</p-tab>
+    <p-tab [value]="1">{{ 'settings.tabs.updates' | translate }}</p-tab>
+    <p-tab [value]="2">{{ 'settings.tabs.presentations' | translate }}</p-tab>
+    <p-tab [value]="3">{{ 'settings.tabs.appearance' | translate }}</p-tab>
+    <p-tab [value]="4">{{ 'settings.tabs.dictionaries' | translate }}</p-tab>
   </p-tablist>
   <p-tabpanels>
     <p-tabpanel [value]="5">
-      <div class="settings__field">
-        <div class="settings__field-options">
-          <label for="songsVersionToggle" class="settings__field-label">Версия песен</label>
-          <p-toggleButton inputId="songsVersionToggle"
-            [ngModel]="userSettings.newSongsEnabled()"
-            (ngModelChange)="userSettings.setNewSongsEnabled($event)"
-            onLabel="Новая" offLabel="Старая" />
+      <div class="settings__general">
+        <div class="settings__field settings__field--stacked">
+          <label for="appLanguageSelect" class="settings__field-label">
+            {{ 'settings.general.language' | translate }}
+          </label>
+          <p-select
+            inputId="appLanguageSelect"
+            class="settings__language-select"
+            [options]="languageOptions"
+            [ngModel]="i18n.language()"
+            (ngModelChange)="onLanguageChange($event)"
+            optionLabel="nativeLabel"
+            optionValue="code"
+            [placeholder]="'settings.general.languagePlaceholder' | translate"
+            appendTo="body"
+          >
+            <ng-template pTemplate="selectedItem">
+              @if (selectedLanguageOption(); as currentLang) {
+                <div class="settings__language-option">
+                  @if (currentLang.flagUrl) {
+                    <img
+                      class="settings__language-flag"
+                      [src]="currentLang.flagUrl"
+                      [alt]="currentLang.nativeLabel"
+                    />
+                  }
+                  <span>{{ currentLang.nativeLabel }}</span>
+                </div>
+              }
+            </ng-template>
+            <ng-template pTemplate="item" let-option>
+              <div class="settings__language-option">
+                @if (option.flagUrl) {
+                  <img
+                    class="settings__language-flag"
+                    [src]="option.flagUrl"
+                    [alt]="option.nativeLabel"
+                  />
+                }
+                <span>{{ option.nativeLabel }}</span>
+              </div>
+            </ng-template>
+          </p-select>
+          <p class="settings__field-hint">
+            {{ 'settings.general.languageHint' | translate }}
+          </p>
         </div>
-        <p>В меню доступен только выбранный раздел: «Песни» или «Песни2».</p>
+
+        <div class="settings__field settings__field--stacked">
+          <div class="settings__field-options">
+            <label for="songsVersionToggle" class="settings__field-label">
+              {{ 'settings.general.songsVersion' | translate }}
+            </label>
+            <p-toggleButton
+              inputId="songsVersionToggle"
+              [ngModel]="userSettings.newSongsEnabled()"
+              (ngModelChange)="userSettings.setNewSongsEnabled($event)"
+              [onLabel]="'settings.general.songsVersionNew' | translate"
+              [offLabel]="'settings.general.songsVersionOld' | translate"
+            />
+          </div>
+          <p class="settings__field-hint">
+            {{ 'settings.general.songsVersionHint' | translate: songsVersionHintParams() }}
+          </p>
+        </div>
       </div>
     </p-tabpanel>
     <p-tabpanel [value]="0">
       <div class="settings__monitors-header flex justify-between items-center mb-4">
         <div>
-          <h3 class="m-0 text-xl font-bold">Настройка мониторов и каналов вывода</h3>
-          <p class="text-sm text-gray-500 m-0 mt-1">Управление трансляцией на физические экраны, суфлер и стримы</p>
+          <h3 class="m-0 text-xl font-bold">{{ 'settings.displays.title' | translate }}</h3>
+          <p class="text-sm text-gray-500 m-0 mt-1">{{ 'settings.displays.subtitle' | translate }}</p>
         </div>
         <div class="flex items-center gap-3 bg-gray-800/40 p-3 rounded-lg border border-gray-700">
           <p-toggleSwitch [(ngModel)]="emulationMode" (ngModelChange)="onToggleEmulationMode($event)" />
           <div class="flex flex-col">
-            <span class="font-medium text-sm">Оконный режим эмуляции (Dev Mode)</span>
-            <span class="text-xs text-gray-400">Открывать экраны в плавающих окнах на одном мониторе для тестирования</span>
+            <span class="font-medium text-sm">{{ 'settings.displays.emulationMode' | translate }}</span>
+            <span class="text-xs text-gray-400">{{ 'settings.displays.emulationModeHint' | translate }}</span>
           </div>
         </div>
       </div>
 
       <div class="mb-6">
-        <h4 class="text-base font-semibold mb-3">Обнаруженные физические мониторы</h4>
+        <h4 class="text-base font-semibold mb-3">{{ 'settings.displays.detectedMonitors' | translate }}</h4>
         <div class="settings__displays grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           @if (selectedDisplay$ | async; as selectedDisplay) {
             @for (display of displays; track display.id) {
               <p-card class="settings__display-item">
                 <ng-template pTemplate="title">
                   <div class="flex justify-between items-center">
-                    <span>{{ display.label || 'Дисплей ' + display.id }}</span>
+                    <span>{{ display.label || ('settings.displays.displayFallback' | translate: { id: display.id }) }}</span>
                     @if (display.primary) {
-                      <p-tag value="Главный" severity="info" />
+                      <p-tag [value]="'settings.displays.primaryTag' | translate" severity="info" />
                     }
                   </div>
                 </ng-template>
 
                 <p class="m-0 text-sm">
-                  Разрешение: {{ display.bounds.width }}x{{ display.bounds.height }} ({{ display.displayFrequency.toFixed(0) }} Гц)
+                  {{ 'settings.displays.resolution' | translate }}: {{ display.bounds.width }}x{{ display.bounds.height }} ({{ display.displayFrequency.toFixed(0) }} {{ 'settings.displays.hz' | translate }})
                 </p>
                 <p class="text-xs text-gray-400 mt-1 m-0">
-                  Позиция: X: {{ display.bounds.x }}, Y: {{ display.bounds.y }}
+                  {{ 'settings.displays.position' | translate }}: X: {{ display.bounds.x }}, Y: {{ display.bounds.y }}
                 </p>
 
                 <ng-template pTemplate="footer">
@@ -65,11 +121,11 @@
                       severity="primary"
                       (click)="onSelectDisplay(display)"
                     >
-                      Назначить основным
+                      {{ 'settings.displays.assignMain' | translate }}
                     </button>
                   } @else {
                     <button pButton size="small" severity="secondary" [disabled]="true">
-                      Выбран для зала
+                      {{ 'settings.displays.selectedForHall' | translate }}
                     </button>
                   }
                 </ng-template>
@@ -81,20 +137,20 @@
 
       <div class="settings__channels-section mt-6">
         <div class="flex justify-between items-center mb-3">
-          <h4 class="text-base font-semibold m-0">Матрица каналов трансляции</h4>
-          <button pButton size="small" icon="pi pi-plus" label="Добавить канал" (click)="onAddChannel()"></button>
+          <h4 class="text-base font-semibold m-0">{{ 'settings.displays.channelsMatrix' | translate }}</h4>
+          <button pButton size="small" icon="pi pi-plus" [label]="'settings.displays.addChannel' | translate" (click)="onAddChannel()"></button>
         </div>
 
         <p-table [value]="channels" styleClass="p-datatable-sm p-datatable-gridlines">
           <ng-template pTemplate="header">
             <tr>
-              <th style="width: 60px; text-align: center;">Вкл</th>
-              <th style="width: 190px;">Название канала</th>
-              <th style="width: 180px;">Роль контента</th>
-              <th style="width: 180px;">Тип вывода</th>
-              <th style="width: 260px;">Выход / Назначение</th>
-              <th style="width: 90px; text-align: center;">Автостарт</th>
-              <th style="width: 130px; text-align: center;">Действия</th>
+              <th style="width: 60px; text-align: center;">{{ 'settings.displays.columns.enabled' | translate }}</th>
+              <th style="width: 190px;">{{ 'settings.displays.columns.name' | translate }}</th>
+              <th style="width: 180px;">{{ 'settings.displays.columns.role' | translate }}</th>
+              <th style="width: 180px;">{{ 'settings.displays.columns.targetType' | translate }}</th>
+              <th style="width: 260px;">{{ 'settings.displays.columns.output' | translate }}</th>
+              <th style="width: 90px; text-align: center;">{{ 'settings.displays.columns.autoStart' | translate }}</th>
+              <th style="width: 130px; text-align: center;">{{ 'settings.displays.columns.actions' | translate }}</th>
             </tr>
           </ng-template>
           <ng-template pTemplate="body" let-channel>
@@ -113,7 +169,7 @@
               </td>
               <td>
                 <p-select
-                  [options]="roleOptions"
+                  [options]="roleOptions()"
                   [ngModel]="channel.role"
                   (ngModelChange)="onUpdateChannelRole(channel, $event)"
                   optionLabel="label"
@@ -143,7 +199,7 @@
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-1.5 overflow-hidden">
                       <p-tag [value]="channel.ndiStreamName || ('Lyricast-' + channel.name)" severity="info" icon="pi pi-wifi" />
-                      <span class="text-xs text-emerald-400 font-medium">({{ channel.ndiResolution || '1080p' }} • {{ channel.ndiAdaptiveFps ? 'до ' : '' }}{{ channel.ndiFps || 30 }} FPS)</span>
+                      <span class="text-xs text-emerald-400 font-medium">({{ channel.ndiResolution || '1080p' }} • {{ channel.ndiAdaptiveFps ? ('settings.displays.upToPrefix' | translate) : '' }}{{ channel.ndiFps || 30 }} FPS)</span>
                     </div>
                     <button
                       pButton
@@ -152,7 +208,7 @@
                       [rounded]="true"
                       [text]="true"
                       size="small"
-                      pTooltip="Параметры NDI-потока"
+                      [pTooltip]="'settings.displays.tooltips.ndiSettings' | translate"
                       tooltipPosition="top"
                       style="flex-shrink: 0;"
                       (click)="onOpenNdiSettings(channel)"
@@ -165,7 +221,7 @@
                     (ngModelChange)="onUpdateChannelDisplay(channel, $event)"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="Выберите монитор"
+                    [placeholder]="'settings.displays.selectMonitorPlaceholder' | translate"
                     appendTo="body"
                     class="w-full p-select-sm"
                   />
@@ -183,7 +239,7 @@
                     [rounded]="true"
                     [text]="true"
                     size="small"
-                    [pTooltip]="channel.targetType === 'ndi' ? 'Запустить NDI-вещание' : 'Тест / Открыть окно'"
+                    [pTooltip]="(channel.targetType === 'ndi' ? 'settings.displays.tooltips.startNdi' : 'settings.displays.tooltips.testWindow') | translate"
                     (click)="onTestChannelWindow(channel)"
                   ></button>
                   <button
@@ -194,7 +250,7 @@
                     [text]="true"
                     severity="secondary"
                     size="small"
-                    [pTooltip]="channel.targetType === 'ndi' ? 'Остановить NDI-вещание' : 'Закрыть окно'"
+                    [pTooltip]="(channel.targetType === 'ndi' ? 'settings.displays.tooltips.stopNdi' : 'settings.displays.tooltips.closeWindow') | translate"
                     (click)="onCloseChannelWindow(channel)"
                   ></button>
                   @if (channel.id !== 'main') {
@@ -206,7 +262,7 @@
                       [text]="true"
                       severity="danger"
                       size="small"
-                      pTooltip="Удалить канал"
+                      [pTooltip]="'settings.displays.tooltips.deleteChannel' | translate"
                       (click)="onDeleteChannel(channel)"
                     ></button>
                   }
@@ -220,7 +276,7 @@
 
     <p-tabpanel [value]="1">
       <div class="settings__updates">
-        <p>Текущая версия: v{{ appVersion }}</p>
+        <p>{{ 'settings.updates.currentVersion' | translate }}: v{{ appVersion }}</p>
         <div class="settings__updates-actions">
           <button
             pButton
@@ -229,7 +285,7 @@
             [label]="
               appUpdateService.isDownloading()
                 ? appUpdateService.statusLabel()
-                : 'Проверить обновления'
+                : ('settings.updates.checkUpdates' | translate)
             "
           ></button>
           @if (appUpdateService.isUpdateDownloaded()) {
@@ -238,7 +294,7 @@
               severity="success"
               icon="pi pi-refresh"
               (click)="onApplyUpdate()"
-              label="Обновить и перезапустить"
+              [label]="'settings.updates.updateAndRestart' | translate"
             ></button>
           }
         </div>
@@ -256,13 +312,13 @@
         <div class="settings__appearance">
           <div class="settings__field">
             <div class="settings__field-options">
-              <div class="settings__field-label">Тема</div>
+              <div class="settings__field-label">{{ 'settings.appearance.theme' | translate }}</div>
               <p-toggleButton
                 inputId="themeToggle"
                 [ngModel]="isDarkTheme"
                 (ngModelChange)="onThemeToggle($event)"
-                onLabel="Тёмная"
-                offLabel="Светлая"
+                [onLabel]="'settings.appearance.themeDark' | translate"
+                [offLabel]="'settings.appearance.themeLight' | translate"
                 [onIcon]="'pi pi-moon'"
                 [offIcon]="'pi pi-sun'"
               ></p-toggleButton>
@@ -271,7 +327,7 @@
 
           <div class="settings__field">
             <div class="settings__field-options">
-              <div class="settings__field-label">Снежинки</div>
+              <div class="settings__field-label">{{ 'settings.appearance.snowflakes' | translate }}</div>
               <p-toggleswitch
                 inputId="snowToggle"
                 [ngModel]="snowEnabled"
@@ -282,7 +338,7 @@
 
           <div class="settings__field">
             <div class="settings__field-options">
-              <div class="settings__field-label">Живой фон</div>
+              <div class="settings__field-label">{{ 'settings.appearance.ambientBackground' | translate }}</div>
               <p-toggleswitch
                 inputId="ambientBackgroundToggle"
                 [ngModel]="ambientBackgroundEnabled"
@@ -292,7 +348,7 @@
           </div>
 
           <div class="settings__field settings__field--stacked">
-            <div class="settings__field-label">Палитра фона</div>
+            <div class="settings__field-label">{{ 'settings.appearance.backgroundPalette' | translate }}</div>
             <p-select
               inputId="ambientBackgroundPresetSelect"
               [options]="ambientBackgroundPresetOptions"
@@ -326,7 +382,7 @@
           </div>
 
           <div class="settings__field">
-            <div class="settings__field-label">Шрифт</div>
+            <div class="settings__field-label">{{ 'settings.appearance.font' | translate }}</div>
             <p-select
               inputId="fontSelect"
               [options]="fontOptions"
@@ -373,11 +429,11 @@
               @if (authData.token) {
                 <div class="auth-bar__status">
                   <i class="pi pi-check-circle" style="color: #10b981; font-size: 1.2rem;"></i>
-                  <span>Вы вошли через Google: <strong>{{ authData.email || 'Авторизован' }}</strong></span>
+                  <span>{{ 'settings.dictionaries.signedInWithGoogle' | translate }} <strong>{{ authData.email || ('settings.dictionaries.authorized' | translate) }}</strong></span>
                 </div>
                 <button
                   pButton
-                  label="Выйти"
+                  [label]="'settings.dictionaries.signOut' | translate"
                   severity="secondary"
                   (click)="logout()"
                 ></button>
@@ -385,7 +441,7 @@
                 <div class="auth-bar__info">
                   <div class="auth-bar__text">
                     <i class="pi pi-info-circle" style="color: #3b82f6;"></i>
-                    <span>Войдите через Google для загрузки и обновления серверных переводов Библии и сборников</span>
+                    <span>{{ 'settings.dictionaries.signInPrompt' | translate }}</span>
                   </div>
                   @if (googleAuthError) {
                     <small class="auth-bar__error">{{ googleAuthError }}</small>
@@ -393,7 +449,7 @@
                 </div>
                 <button
                   pButton
-                  label="Войти через Google"
+                  [label]="'settings.dictionaries.signInWithGoogle' | translate"
                   icon="pi pi-google"
                   severity="primary"
                   [disabled]="isLoggingInGoogle"
@@ -421,7 +477,7 @@
 
 <p-dialog
   [(visible)]="isNdiDialogVisible"
-  [header]="'Настройки NDI-потока: ' + (selectedNdiChannel?.name || '')"
+  [header]="'settings.displays.ndiDialog.header' | translate: { name: selectedNdiChannel?.name || '' }"
   [modal]="true"
   [style]="{ width: '440px', maxWidth: 'calc(100vw - 24px)' }"
   [closable]="true"
@@ -430,28 +486,28 @@
   @if (selectedNdiChannel) {
     <div class="ndi-settings">
       <div class="ndi-settings__field">
-        <label for="ndi-name">Имя NDI-источника в сети</label>
+        <label for="ndi-name">{{ 'settings.displays.ndiDialog.streamName' | translate }}</label>
         <input
           type="text"
           pInputText
           id="ndi-name"
           [(ngModel)]="ndiStreamName"
-          placeholder="Например: Lyricast-Main"
+          [placeholder]="'settings.displays.ndiDialog.streamNamePlaceholder' | translate"
           class="w-full p-inputtext-sm"
         />
-        <small>Это имя увидят получатели в сети.</small>
+        <small>{{ 'settings.displays.ndiDialog.streamNameHint' | translate }}</small>
       </div>
 
       <div class="ndi-settings__field">
-        <label for="ndi-profile">Качество Full NDI</label>
+        <label for="ndi-profile">{{ 'settings.displays.ndiDialog.quality' | translate }}</label>
         <p-select
           inputId="ndi-profile"
-          [options]="ndiProfileOptions"
+          [options]="ndiProfileOptions()"
           [ngModel]="ndiProfile"
           (ngModelChange)="onSelectNdiProfile($event)"
           optionLabel="label"
           optionValue="value"
-          placeholder="Пользовательский"
+          [placeholder]="'settings.displays.ndiDialog.customProfile' | translate"
           appendTo="body"
           class="w-full p-select-sm"
         />
@@ -459,7 +515,7 @@
 
       @if (!ndiProfile) {
         <div class="ndi-settings__field">
-          <label for="ndi-resolution">Разрешение потока</label>
+          <label for="ndi-resolution">{{ 'settings.displays.ndiDialog.resolution' | translate }}</label>
           <p-select
             inputId="ndi-resolution"
             [options]="ndiResolutionOptions"
@@ -473,7 +529,7 @@
 
         <div class="ndi-settings__field">
           <div class="ndi-settings__rate">
-            <span id="ndi-fps-label">Частота кадров</span>
+            <span id="ndi-fps-label">{{ 'settings.displays.ndiDialog.fps' | translate }}</span>
             <output>{{ ndiFps }} FPS</output>
           </div>
           <div class="ndi-settings__track">
@@ -491,20 +547,19 @@
       <div class="ndi-settings__field">
         <div class="ndi-settings__toggle">
           <p-toggleSwitch inputId="ndi-adaptive" [(ngModel)]="ndiAdaptiveFps" />
-          <label for="ndi-adaptive">Адаптивная частота кадров</label>
+          <label for="ndi-adaptive">{{ 'settings.displays.ndiDialog.adaptiveFps' | translate }}</label>
         </div>
-        <small>На неподвижном слайде частота снизится до 5 FPS. При движении вернётся к выбранной.</small>
+        <small>{{ 'settings.displays.ndiDialog.adaptiveFpsHint' | translate }}</small>
       </div>
 
       <small>
-        Для видео по Wi-Fi начните с 720p и 30 FPS. Если видео прерывается, снизьте разрешение.
-        Изменения применятся при следующем запуске потока.
+        {{ 'settings.displays.ndiDialog.wifiHint' | translate }}
       </small>
     </div>
   }
 
   <ng-template pTemplate="footer">
-    <button pButton label="Отмена" [text]="true" severity="secondary" size="small" (click)="isNdiDialogVisible = false"></button>
-    <button pButton label="Сохранить" icon="pi pi-check" size="small" severity="success" (click)="onSaveNdiSettings()"></button>
+    <button pButton [label]="'common.cancel' | translate" [text]="true" severity="secondary" size="small" (click)="isNdiDialogVisible = false"></button>
+    <button pButton [label]="'common.save' | translate" icon="pi pi-check" size="small" severity="success" (click)="onSaveNdiSettings()"></button>
   </ng-template>
 </p-dialog>

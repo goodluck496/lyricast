@@ -23,6 +23,7 @@ import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer } from '@angular/platform-browser';
 import { TourAnchorPrimeNgDirective } from 'ngx-ui-tour-primeng';
+import { TranslatePipe } from '@lyri-cast/common-browser';
 
 @Component({
   selector: 'lyri-song',
@@ -35,6 +36,7 @@ import { TourAnchorPrimeNgDirective } from 'ngx-ui-tour-primeng';
     ToggleSwitchModule,
     FormsModule,
     TourAnchorPrimeNgDirective,
+    TranslatePipe,
   ],
   templateUrl: './song.component.html',
   styleUrl: './song.component.scss',

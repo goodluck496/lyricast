@@ -9,6 +9,7 @@ import {
   ExportJobView,
   ExportJobsService,
 } from '@lyri-cast/shared-browser/data-access/dictionaries';
+import { I18nService, TranslatePipe } from '@lyri-cast/common-browser';
 
 @Component({
   selector: 'lyri-export-notifications',
@@ -20,6 +21,7 @@ import {
     ButtonModule,
     TagModule,
     ConfirmPopupModule,
+    TranslatePipe,
   ],
   templateUrl: './export-notifications.component.html',
   styleUrl: './export-notifications.component.scss',
@@ -29,6 +31,7 @@ import {
 export class ExportNotificationsComponent {
   private readonly exportService = inject(ExportJobsService);
   private readonly confirmationService = inject(ConfirmationService);
+  private readonly i18n = inject(I18nService);
 
   readonly jobs$ = this.exportService.jobsObservable;
 
@@ -47,15 +50,15 @@ export class ExportNotificationsComponent {
   statusLabel(job: ExportJobView): string {
     switch (job.status) {
       case 'pending':
-        return 'В очереди';
+        return this.i18n.t('exportNotifications.pending');
       case 'running':
-        return 'В процессе';
+        return this.i18n.t('exportNotifications.running');
       case 'done':
-        return 'Готово';
+        return this.i18n.t('exportNotifications.done');
       case 'failed':
-        return 'Ошибка';
+        return this.i18n.t('exportNotifications.failed');
       case 'cancelled':
-        return 'Отменено';
+        return this.i18n.t('exportNotifications.cancelled');
       default:
         return job.status;
     }
@@ -91,10 +94,10 @@ export class ExportNotificationsComponent {
 
     this.confirmationService.confirm({
       target: event.currentTarget as HTMLElement,
-      message: 'Остановить экспорт и удалить временный файл?',
+      message: this.i18n.t('exportNotifications.confirmStop'),
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Да, остановить',
-      rejectLabel: 'Отмена',
+      acceptLabel: this.i18n.t('exportNotifications.confirmStopAccept'),
+      rejectLabel: this.i18n.t('common.cancel'),
       accept: () => this.exportService.cancel(job.jobId),
     });
   }

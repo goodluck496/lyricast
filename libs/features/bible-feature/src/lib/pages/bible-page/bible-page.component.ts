@@ -43,7 +43,9 @@ import { selectSelectedHistoryKey } from '@lyri-cast/navigator-feature';
 import {
   BibleActions,
   BibleState,
+  BibleTranslationSelectionService,
   createBibleSecondaryTranslationCacheKey,
+  resolveBibleTranslation,
   selectBooks,
   selectChapterLoading,
   selectSecondaryTranslationCache,
@@ -72,6 +74,7 @@ import {
   PAGE_CONTAINER_TEMPLATES,
   Pages,
   SidebarService,
+  TranslatePipe,
   getLanguageFlagUrl,
   presenterCommand,
 } from '@lyri-cast/common-browser';
@@ -109,6 +112,7 @@ import { BibleOnboardingService } from '../../services/bible-onboarding.service'
     SvgIconComponent,
     ButtonDirective,
     TourPrimeNgModule,
+    TranslatePipe,
   ],
   templateUrl: './bible-page.component.html',
   styleUrl: './bible-page.component.scss',
@@ -221,6 +225,9 @@ export class BiblePageComponent implements OnInit, AfterViewInit {
   private readonly onboardingHelpService = inject(OnboardingHelpService);
   private readonly bibleOnboarding = inject(BibleOnboardingService);
   private readonly appearanceService = inject(CastingAppearanceService);
+  private readonly bibleTranslationSelection = inject(
+    BibleTranslationSelectionService
+  );
   private pendingAutoStartPath: string[] | null = null;
 
   getTranslateFlag(translate: BibleTranslateShort | null | undefined): string | undefined {
@@ -238,6 +245,9 @@ export class BiblePageComponent implements OnInit, AfterViewInit {
         if (!translate) {
           return;
         }
+        this.bibleTranslationSelection.markManualSelection(
+          translate.keyForSearch
+        );
         this.store.dispatch(BibleActions.selectTranslate({ translate }));
       });
 
@@ -433,47 +443,87 @@ export class BiblePageComponent implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit() {
-    this.bibleTranslates$
+    let previousLang: string | null = null;
+    const lang$ = this.bibleTranslationSelection?.observeLanguage() ?? of(null);
+
+    combineLatest([this.bibleTranslates$, lang$])
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         withLatestFrom(this.store.select(selectSelectedTranslate))
       )
-      .subscribe(([data, currentTranslate]) => {
+      .subscribe(([[data, lang], currentTranslate]) => {
+        const langChanged =
+          previousLang !== null && lang !== null && previousLang !== lang;
+        previousLang = lang;
+
         this.bibleTranslates = [...data];
         if (!data.length) {
           this.loadingStatusService.finishInitialLoading();
           return;
         }
 
-        const formTranslateKey = this.bibleFormGroup.controls.translate.value?.baseEntity?.keyForSearch;
+        const localeChanged =
+          langChanged ||
+          (lang !== null &&
+            (this.bibleTranslationSelection?.hasLocaleChanged(lang) ?? false));
+        const formTranslateKey =
+          this.bibleFormGroup.controls.translate.value?.baseEntity?.keyForSearch;
         const storeTranslateKey = currentTranslate?.keyForSearch;
-        const targetKey = formTranslateKey || storeTranslateKey;
-
-        let translate = targetKey ? data.find((el) => el.baseEntity.keyForSearch === targetKey) : null;
+        const manualKey =
+          lang !== null
+            ? this.bibleTranslationSelection?.getManualSelectionKey(lang) ??
+              null
+            : null;
+        const preferredKey = localeChanged
+          ? null
+          : manualKey ?? formTranslateKey ?? storeTranslateKey ?? undefined;
+        const catalog = data.map((el) => el.baseEntity);
+        const resolvedTranslate = this.bibleTranslationSelection
+          ? this.bibleTranslationSelection.resolveTranslation(catalog, {
+              preferredLocale: lang,
+              preferredKey,
+            })
+          : resolveBibleTranslation(catalog, { preferredKey });
+        const translate = resolvedTranslate
+          ? data.find(
+              (el) =>
+                el.baseEntity.keyForSearch === resolvedTranslate.keyForSearch
+            )
+          : undefined;
 
         if (!translate) {
-          translate = data.find((el) => el.baseEntity.isDefault);
+          return;
         }
 
-        if (!translate) {
-          translate = data.find((el) => {
-            const k = (el.searchKey + ' ' + (el.title || '')).toLowerCase();
-            return k.includes('rst') || k.includes('synodal') || k.includes('синодальн');
-          });
+        const resolvedKey = translate.baseEntity.keyForSearch;
+        const needsStoreDispatch = storeTranslateKey !== resolvedKey;
+        const needsFormSync = formTranslateKey !== resolvedKey;
+
+        if (needsFormSync) {
+          if (needsStoreDispatch) {
+            this.bibleFormGroup.patchValue(
+              {
+                translate,
+                book: null,
+              },
+              { emitEvent: false }
+            );
+          } else {
+            this.bibleFormGroup.patchValue(
+              {
+                translate,
+              },
+              { emitEvent: false }
+            );
+          }
         }
 
-        if (!translate) {
-          translate = data[0];
-        }
-
-        if (translate && this.bibleFormGroup.controls.translate.value?.baseEntity?.keyForSearch !== translate.baseEntity.keyForSearch) {
-          this.bibleFormGroup.patchValue({
-            translate,
-            book: null,
-          }, { emitEvent: false });
+        if (needsStoreDispatch) {
           // Initial selection must not be dropped by the temporary form-sync guard.
           // Dispatch explicitly after lazy route providers have been registered.
-          this.store.dispatch(BibleActions.selectTranslate({ translate: translate.baseEntity }));
+          this.store.dispatch(
+            BibleActions.selectTranslate({ translate: translate.baseEntity })
+          );
         }
       });
   }

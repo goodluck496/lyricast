@@ -1,13 +1,14 @@
 import { inject, Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, Subject, firstValueFrom } from 'rxjs';
 import { AuthApiService, AuthOverlayPort } from '@lyri-cast/shared-browser/data-access/dictionaries';
-import { AuthStorageService, WindowService } from '@lyri-cast/common-browser';
+import { AuthStorageService, I18nService, WindowService } from '@lyri-cast/common-browser';
 
 @Injectable({ providedIn: 'root' })
 export class AuthOverlayService implements AuthOverlayPort {
   private readonly authApi = inject(AuthApiService);
   private readonly authStorage = inject(AuthStorageService);
   private readonly windowSrv = inject(WindowService);
+  private readonly i18n = inject(I18nService);
 
   private loginSubject?: Subject<string>;
   private readonly visibleSubject = new BehaviorSubject<boolean>(false);
@@ -56,13 +57,13 @@ export class AuthOverlayService implements AuthOverlayPort {
           this.loadingSubject.next(false);
           const errMsg =
             res.error === 'blocked'
-              ? 'Пользователь заблокирован администратором'
-              : (res.error || 'Ошибка входа через Google');
+              ? this.i18n.t('settings.dictionaries.userBlocked')
+              : (res.error || this.i18n.t('settings.dictionaries.googleAuthError'));
           this.errorSubject.next(errMsg);
         }
       } catch (err: unknown) {
         this.loadingSubject.next(false);
-        const errMsg = err instanceof Error ? err.message : 'Не удалось выполнить вход через Google';
+        const errMsg = err instanceof Error ? err.message : this.i18n.t('auth.googleFailed');
         this.errorSubject.next(errMsg);
       }
     } else {
@@ -92,7 +93,7 @@ export class AuthOverlayService implements AuthOverlayPort {
       }
     } catch (err: unknown) {
       this.loadingSubject.next(false);
-      const errMsg = err instanceof Error ? err.message : 'Ошибка авторизации';
+      const errMsg = err instanceof Error ? err.message : this.i18n.t('auth.authErrorTitle');
       this.errorSubject.next(errMsg);
     }
   }

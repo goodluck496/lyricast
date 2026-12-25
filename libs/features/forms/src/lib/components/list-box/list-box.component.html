@@ -1,7 +1,7 @@
 @if (withSearch()) {
   <div class="list-box__search">
     <p-iconField iconPosition="right">
-      <input pInputText placeholder="Введите" [(ngModel)]="searchStringSig" (ngModelChange)="onSearch($event)" />
+      <input pInputText [placeholder]="placeholder() || ('common.inputPlaceholder' | translate)" [(ngModel)]="searchStringSig" (ngModelChange)="onSearch($event)" />
 
       @if(searchStringSig().length) {
         <p-inputIcon styleClass="pi pi-times" class="list-box__clear-btn" (click)="onClear()"></p-inputIcon>
@@ -10,7 +10,7 @@
     @if(loading()) {
       <p-progressSpinner />
     } @else if (!showItems().length) {
-      <h3>Ничего не найдено</h3>
+      <h3>{{ 'common.nothingFound' | translate }}</h3>
     }
   </div>
 }

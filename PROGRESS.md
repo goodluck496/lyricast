@@ -177,3 +177,11 @@
 - SceneViewportService отделяет постоянные координаты слайда от масштаба просмотра. ResizeObserver изменяет размер renderer и fit transform, сохраняя размеры/позиции блоков и размеры сцены для сериализации.
 - Масштаб пользователя применяется поверх fit scale; рамка сохраняет экранную толщину. Пересчёт учитывает изменение высоты панели действий при переносе кнопок.
 - Добавлены регрессионные проверки открытия/закрытия панели для 16:9, 4:3, свободного формата и zoom. Сборка не запускается по правилам проекта.
+
+
+## LC-63 — Реактивная локаль и сохранение языка
+- Базовый механизм локализации размещён в `libs/common-browser/src/lib/i18n/`: типы и валидация `AppLanguage` (`ru`, `en`, `ky`, `kk`) в `i18n.types.ts`, словари в `locales/{ru,en,ky,kk}.ts`, локализации PrimeNG в `primeng-locales.ts`.
+- Порядок добавления ключей: ключ добавляется в `RU_TRANSLATIONS` (задаёт структуру и тип `TranslationKey`), после чего TypeScript требует аналогичного ключа в `en.ts`, `ky.ts` и `kk.ts`. Поддерживаются именованные параметры (`{param}`) и формы множественного числа (`PluralForms`).
+- `I18nService` (`libs/common-browser/src/lib/services/i18n.service.ts`) — единый реактивный источник локали на Angular Signals (`language`, `dictionary`, `isReady`, `whenReady()`). Обновляет `document.documentElement.lang`, `PrimeNG.setTranslation()` и синхронизируется между окнами через событие `storage` без обратной записи.
+- Standalone `TranslatePipe` (`| translate`) в `libs/common-browser/src/lib/pipes/translate.pipe.ts` реагирует на смену языка для неизменного ключа, включая `OnPush`-компоненты.
+- Восстановление локали разделено на загрузку (`UserSettingsService.loadAndApplyAppearance()` с приоритетом Electron → `localStorage['lyricast.lang']` → `ru` и `I18nService.applyLoadedLanguage()`) и пользовательский выбор (`I18nService.setLanguage()` → `UserSettingsService.saveLanguage()`). Запоздавший ответ загрузки не перезаписывает явный выбор пользователя.

@@ -7,10 +7,10 @@
         inputId="globalTransition"
         (onChange)="toggleGlobalTransition()"
       />
-      <label for="globalTransition">Применить ко всем слайдам</label>
+      <label for="globalTransition">{{ 'freeSlides.transitions.applyToAll' | translate }}</label>
     </div>
     @if (totalDuration > 0) {
-      <small class="transition-editor__subtitle">Общее время: {{ totalDuration }}мс</small>
+      <small class="transition-editor__subtitle">{{ 'freeSlides.transitions.totalDuration' | translate : { ms: totalDuration } }}</small>
     }
   </div>
 
@@ -19,7 +19,7 @@
 
     <!-- Пресеты переходов -->
     <div class="transition-editor__section transition-editor__presets">
-      <label class="transition-editor__label">Готовые эффекты</label>
+      <label class="transition-editor__label">{{ 'freeSlides.transitions.presets' | translate }}</label>
       <p-scrollPanel styleClass="custom-scrollpanel">
         <div class="transition-presets">
           @for (preset of transitionPresets; track preset.id) {
@@ -41,7 +41,7 @@
                 <lyri-icon [name]="preset.icon"></lyri-icon>
               }
               <span class="preset-name">{{ preset.name }}</span>
-              <small class="preset-duration">{{ preset.transition.duration }}мс</small>
+              <small class="preset-duration">{{ preset.transition.duration }}{{ 'common.ms' | translate }}</small>
             </button>
           }
         </div>
@@ -50,9 +50,9 @@
 
     @if (transitionForm.value.type !== 'none') {
       <div class="transition-editor__section">
-        <label class="transition-editor__label">Детальные настройки</label>
+        <label class="transition-editor__label">{{ 'freeSlides.transitions.detailedSettings' | translate }}</label>
           <div class="form-field">
-            <label for="transition-duration">Длительность: {{ transitionForm.value.duration }}мс</label>
+            <label for="transition-duration">{{ 'freeSlides.transitions.duration' | translate : { ms: transitionForm.value.duration ?? 0 } }}</label>
             <p-slider
               id="transition-duration"
               formControlName="duration"
@@ -65,24 +65,24 @@
               [min]="100"
               [max]="3000"
               [step]="50"
-              suffix=" мс"
+              [suffix]="' ' + ('common.ms' | translate)"
             />
           </div>
 
           <div class="form-field">
-            <label for="transition-easing">Функция сглаживания</label>
+            <label for="transition-easing">{{ 'freeSlides.transitions.easing' | translate }}</label>
             <p-select
               id="transition-easing"
               [options]="easingOptions"
               formControlName="easing"
               optionLabel="label"
               optionValue="value"
-              placeholder="Выберите функцию сглаживания"
+              [placeholder]="'freeSlides.transitions.easingPlaceholder' | translate"
             />
           </div>
 
           <div class="form-field">
-            <label for="transition-delay">Задержка: {{ transitionForm.value.delay }}мс</label>
+            <label for="transition-delay">{{ 'freeSlides.transitions.delay' | translate : { ms: transitionForm.value.delay ?? 0 } }}</label>
             <p-slider
               id="transition-delay"
               formControlName="delay"
@@ -95,7 +95,7 @@
               [min]="0"
               [max]="2000"
               [step]="50"
-              suffix=" мс"
+              [suffix]="' ' + ('common.ms' | translate)"
             />
           </div>
       </div>
@@ -109,7 +109,7 @@
             pButton
             severity="secondary"
             (click)="resetTransition()"
-            label="Сбросить"
+            [label]="'common.reset' | translate"
           ></button>
         </div>
       }

@@ -1,8 +1,8 @@
 <div class="control-sidebar__wrapper">
   <p-tabs class="free-slide-sidebar__tabs" [value]="0">
     <p-tablist>
-      <p-tab [value]="0">Управление</p-tab>
-      <p-tab [value]="1">Эффекты переходов</p-tab>
+      <p-tab [value]="0">{{ 'freeSlides.tabControl' | translate }}</p-tab>
+      <p-tab [value]="1">{{ 'freeSlides.tabTransitions' | translate }}</p-tab>
     </p-tablist>
     <p-tabpanels class="free-slide-sidebar__tabpanels">
       <p-tabpanel [value]="0">
@@ -13,7 +13,7 @@
             <div class="free-slide-sidebar__broadcast-actions">
               @if ((castingIsPaused$ | async)) {
                 <p-splitButton
-                  label="Транслировать"
+                  [label]="'common.casting.start' | translate"
                   icon="pi pi-play"
                   (onClick)="onStartCasting()"
                   [model]="(closeMenuItems$ | async) || []"
@@ -22,7 +22,7 @@
                 ></p-splitButton>
               } @else {
                 <p-splitButton
-                  label="Остановить"
+                  [label]="'common.casting.stop' | translate"
                   icon="pi pi-stop"
                   (onClick)="onPauseCasting()"
                   [model]="(closeMenuItems$ | async) || []"
@@ -68,13 +68,13 @@
               <div class="free-slide-sidebar__media" role="group" [attr.aria-label]="video.label + ' ' + (index + 1)">
                 <span>{{ video.label }}{{ media.videos.length > 1 ? ' ' + (index + 1) : '' }}</span>
                 <div class="free-slide-sidebar__media-controls">
-                  <p-button icon="pi pi-play" ariaLabel="Воспроизвести медиа"
+                  <p-button icon="pi pi-play" [ariaLabel]="'freeSlides.playMedia' | translate"
                     (onClick)="controlMedia(media.slideId, video.id, 'play', video.youtube)" />
-                  <p-button icon="pi pi-pause" ariaLabel="Пауза медиа"
+                  <p-button icon="pi pi-pause" [ariaLabel]="'freeSlides.pauseMedia' | translate"
                     (onClick)="controlMedia(media.slideId, video.id, 'pause', video.youtube)" />
-                  <p-button label="−10 с" ariaLabel="медиа на 10 секунд назад"
+                  <p-button [label]="'freeSlides.back10s' | translate" [ariaLabel]="'freeSlides.back10sAria' | translate"
                     (onClick)="controlMedia(media.slideId, video.id, 'back', video.youtube)" />
-                  <p-button label="+10 с" ariaLabel="медиа на 10 секунд вперёд"
+                  <p-button [label]="'freeSlides.forward10s' | translate" [ariaLabel]="'freeSlides.forward10sAria' | translate"
                     (onClick)="controlMedia(media.slideId, video.id, 'forward', video.youtube)" />
                 </div>
                 @if (mediaErrors()[media.slideId + ':' + video.id]; as error) {

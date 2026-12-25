@@ -1,16 +1,17 @@
 <div class="dict-page">
-  <h2>Справочники</h2>
+  <h2>{{ 'dictionaries.title' | translate }}</h2>
 
   <div class="dict-page__section">
-    <h3>Песни</h3>
+    <h3>{{ 'dictionaries.songsTitle' | translate }}</h3>
 
     @if (localSongBooksCount$ | async; as cnt) {
       @if (cnt > 0) {
-        <p class="dict-page__hint">Локальные справочники: {{ cnt }}</p>
+        <p class="dict-page__hint">
+          {{ 'dictionaries.localSongBooksCount' | translate : { count: cnt } }}
+        </p>
       } @else {
         <p class="dict-page__hint">
-          Локальных справочников нет. Нажмите «Управлять справочниками», чтобы
-          загрузить/обновить.
+          {{ 'dictionaries.noLocalSongBooksHint' | translate }}
         </p>
       }
     }
@@ -22,9 +23,9 @@
         (click)="showSongsManager.set(!showSongsManager())"
       >
         @if (showSongsManager()) {
-          Скрыть
+          {{ 'common.hide' | translate }}
         } @else {
-          Управлять справочниками
+          {{ 'dictionaries.manageSongBooks' | translate }}
         }
       </button>
     </div>
@@ -35,15 +36,16 @@
   </div>
 
   <div class="dict-page__section">
-    <h3>Библия</h3>
+    <h3>{{ 'dictionaries.bibleTitle' | translate }}</h3>
 
     @if (localBiblesCount$ | async; as cnt) {
       @if (cnt > 0) {
-        <p class="dict-page__hint">Локальные переводы: {{ cnt }}</p>
+        <p class="dict-page__hint">
+          {{ 'dictionaries.localBiblesCount' | translate : { count: cnt } }}
+        </p>
       } @else {
         <p class="dict-page__hint">
-          Установлен только базовый перевод. Нажмите «Управлять переводами», чтобы
-          загрузить/обновить другие переводы.
+          {{ 'dictionaries.onlyBaseBibleHint' | translate }}
         </p>
       }
     }
@@ -55,9 +57,9 @@
         (click)="showBiblesManager.set(!showBiblesManager())"
       >
         @if (showBiblesManager()) {
-          Скрыть
+          {{ 'common.hide' | translate }}
         } @else {
-          Управлять переводами
+          {{ 'dictionaries.manageBibles' | translate }}
         }
       </button>
     </div>

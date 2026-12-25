@@ -1,13 +1,13 @@
 <div class="quiz-question-editor" [attr.data-question-id]="question.id">
   <div class="quiz-question-editor__badge-row">
     <div class="quiz-question-editor__badge" *ngIf="question.solved">
-      Отвечен
+      {{ 'quiz.solved' | translate }}
     </div>
     <div
       class="quiz-question-editor__badge quiz-question-editor__badge--burned"
       *ngIf="!question.solved && question.burned"
     >
-      Сгорел
+      {{ 'quiz.burned' | translate }}
     </div>
   </div>
 
@@ -20,7 +20,7 @@
         (ngModelChange)="onUpdateField('text', $event)"
         id="question-text-{{ question.id }}"
       ></textarea>
-      <label for="question-text-{{ question.id }}">Текст вопроса</label>
+      <label for="question-text-{{ question.id }}">{{ 'quiz.questionText' | translate }}</label>
     </p-floatlabel>
   </div>
 
@@ -37,13 +37,13 @@
         [disabled]="(question.type || 'normal') === 'penalty'"
         id="question-answer-{{ question.id }}"
       ></textarea>
-      <label for="question-answer-{{ question.id }}">Ответ</label>
+      <label for="question-answer-{{ question.id }}">{{ 'quiz.answer' | translate }}</label>
     </p-floatlabel>
   </div>
 
   <div class="quiz-question-editor__row quiz-question-editor__row--types">
     <p-floatlabel>
-      <label for="question-points-{{ question.id }}">Тип вопроса</label>
+      <label for="question-points-{{ question.id }}">{{ 'quiz.questionType' | translate }}</label>
 
     </p-floatlabel>
       <p-selectButton
@@ -62,7 +62,7 @@
           (ngModelChange)="onUpdateField('penaltyMode', $event)"
         ></p-selectButton>
         <div class="quiz-question-editor__type-hint">
-          Этот вопрос штрафной: на экране он сразу будет как при истечении времени.
+          {{ 'quiz.penaltyHint' | translate }}
         </div>
       </ng-container>
 
@@ -77,7 +77,7 @@
           inputId="question-points-{{ question.id }}"
           [min]="0"
         ></p-inputNumber>
-        <label for="question-points-{{ question.id }}">Очки</label>
+        <label for="question-points-{{ question.id }}">{{ 'quiz.points' | translate }}</label>
       </p-floatlabel>
     </div>
     <div class="quiz-question-editor__meta-field">
@@ -88,7 +88,7 @@
           inputId="question-seconds-{{ question.id }}"
           [min]="5"
         ></p-inputNumber>
-        <label for="question-seconds-{{ question.id }}">Секунды</label>
+        <label for="question-seconds-{{ question.id }}">{{ 'quiz.seconds' | translate }}</label>
       </p-floatlabel>
     </div>
   </div>
@@ -99,7 +99,7 @@
       type="button"
       class="quiz-question__lock"
       severity="warn"
-      pTooltip="Вопрос сгорел, больше нельзя на него отвечать"
+      [pTooltip]="'quiz.lockTooltip' | translate"
       (click)="toggleLock.emit()"
     >
       @if(question.burned) {
@@ -114,7 +114,7 @@
       type="button"
       class="quiz-question__solved"
       [severity]="question.solved ? 'success' : undefined"
-      pTooltip="На вопрос уже отвечали"
+      [pTooltip]="'quiz.solvedTooltip' | translate"
       (click)="toggleSolved.emit()"
     >
       @if(question.solved) {
@@ -127,7 +127,7 @@
       pButton
       type="button"
       class="quiz-question__cast"
-      pTooltip="Показать на экране"
+      [pTooltip]="'quiz.showOnScreen' | translate"
       [disabled]="question.solved || question.burned"
       (click)="showQuestion.emit()">
       <span pButtonIcon class="pi pi-play"></span>
@@ -140,13 +140,13 @@
       [disabled]="(question.type || 'normal') === 'bonus' || (question.type || 'normal') === 'penalty'"
       (click)="showAnswer.emit()"
     >
-      Ответ
+      {{ 'quiz.answer' | translate }}
     </button>
     <button
       pButton
       type="button"
       class="quiz-question__remove"
-      pTooltip="Удалить"
+      [pTooltip]="'common.delete' | translate"
       severity="danger"
       (click)="remove.emit($event)"
     >

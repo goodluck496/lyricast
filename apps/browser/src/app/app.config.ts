@@ -23,6 +23,8 @@ import {
   AppReducer,
   AuthStorageService,
   CustomLuxonDateAdapter,
+  DEFAULT_APP_LANGUAGE,
+  PRIMENG_TRANSLATIONS,
   RU_LUXON_DATE_FORMATS,
 } from '@lyri-cast/common-browser';
 import {
@@ -88,6 +90,7 @@ export const appConfig: ApplicationConfig = {
           darkModeSelector: '.my-app-dark',
         },
       },
+      translation: PRIMENG_TRANSLATIONS[DEFAULT_APP_LANGUAGE],
     }),
 
     MessageService,

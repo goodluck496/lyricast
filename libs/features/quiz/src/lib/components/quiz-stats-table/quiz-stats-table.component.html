@@ -2,8 +2,8 @@
   <table [ngClass]="tableClass">
     <thead>
       <tr>
-        <th>Команда</th>
-        <th>Баллы</th>
+        <th>{{ 'quiz.team' | translate }}</th>
+        <th>{{ 'quiz.pointsHeader' | translate }}</th>
       </tr>
     </thead>
     <tbody>
@@ -23,5 +23,5 @@
 </ng-container>
 
 <ng-template #noTeams>
-  <div class="quiz-stats-table__empty">Нет команд</div>
+  <div class="quiz-stats-table__empty">{{ 'quiz.noTeams' | translate }}</div>
 </ng-template>

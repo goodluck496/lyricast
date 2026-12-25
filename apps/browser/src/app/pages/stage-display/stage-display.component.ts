@@ -12,7 +12,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BridgeService } from '@lyri-cast/common-browser';
+import { BridgeService, I18nService, TranslatePipe } from '@lyri-cast/common-browser';
 import { APP_COMMON_ACTIONS } from '@lyri-cast/common-electron';
 import {
   selectCastingProcess as selectSongCasting,
@@ -28,7 +28,7 @@ import {
 @Component({
   selector: 'lyri-stage-display',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, TranslatePipe],
   templateUrl: './stage-display.component.html',
   styleUrl: './stage-display.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,6 +38,7 @@ export class StageDisplayComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly bridge = inject(BridgeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly i18n = inject(I18nService);
 
   currentTime = signal('');
   clockIntervalId: ReturnType<typeof setInterval> | null = null;
@@ -145,7 +146,7 @@ export class StageDisplayComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private handleSongCasting(payload: SongStartCastingPayload) {
     this.contentType.set('song');
-    this.headerTitle.set(payload.song?.title || 'Песня');
+    this.headerTitle.set(payload.song?.title || this.i18n.t('common.casting.songFallback'));
 
     const lyrics = payload.lyrics || [];
     this.songLyrics = lyrics.map((lyric: any) => ({
@@ -183,7 +184,7 @@ export class StageDisplayComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.slideIndicator.set(total > 0 ? `${this.currentSongIndex + 1} / ${total}` : '');
     this.currentText.set(current ? current.lines : []);
-    this.nextText.set(next ? next.lines : ['(Конец песни)']);
+    this.nextText.set(next ? next.lines : [this.i18n.t('common.casting.endOfSong')]);
   }
 
   private handleBibleCasting(payload: BibleStartCastingPayload) {
@@ -199,13 +200,17 @@ export class StageDisplayComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Indicator
     if (currentVerse) {
-      this.slideIndicator.set(`Стих ${currentVerse.number || ''}`);
+      this.slideIndicator.set(
+        this.i18n.t('common.casting.verseNumber', {
+          number: currentVerse.number || '',
+        })
+      );
     }
 
     // Next verse if present
     const nextVerse = verses[1];
     this.nextText.set(
-      nextVerse ? nextVerse.text || [] : ['(Конец фрагмента)']
+      nextVerse ? nextVerse.text || [] : [this.i18n.t('common.casting.endOfPassage')]
     );
   }
 }

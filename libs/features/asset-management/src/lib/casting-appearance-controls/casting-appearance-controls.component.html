@@ -1,9 +1,9 @@
 <div class="casting-appearance">
   <section class="casting-appearance__section">
-    <h3>Шрифт</h3>
+    <h3>{{ 'appearanceControls.font' | translate }}</h3>
 
     <div class="casting-appearance__field">
-      <label for="castingFont">Гарнитура</label>
+      <label for="castingFont">{{ 'appearanceControls.fontFamily' | translate }}</label>
       <p-select
         inputId="castingFont"
         [options]="fontOptions"
@@ -27,7 +27,7 @@
     </div>
 
     <div class="casting-appearance__field">
-      <label for="castingMinFont">Мин. размер fit-text</label>
+      <label for="castingMinFont">{{ 'appearanceControls.minFontSize' | translate }}</label>
       <p-inputNumber
         inputId="castingMinFont"
         [ngModel]="appearance().minFontSize"
@@ -40,7 +40,7 @@
     </div>
 
     <div class="casting-appearance__field">
-      <label for="castingMaxFont">Макс. размер fit-text</label>
+      <label for="castingMaxFont">{{ 'appearanceControls.maxFontSize' | translate }}</label>
       <p-inputNumber
         inputId="castingMaxFont"
         [ngModel]="appearance().maxFontSize"
@@ -53,31 +53,31 @@
     </div>
 
     <div class="casting-appearance__field casting-appearance__field--inline">
-      <span>Жирный шрифт</span>
+      <span>{{ 'appearanceControls.boldFont' | translate }}</span>
       <p-toggleButton
         [ngModel]="appearance().fontWeight === '700'"
         (ngModelChange)="update({ fontWeight: $event ? '700' : '400' })"
-        onLabel="Да"
-        offLabel="Нет"
+        [onLabel]="'common.yes' | translate"
+        [offLabel]="'common.no' | translate"
       ></p-toggleButton>
     </div>
 
     @if (scope() === 'bible') {
       <div class="casting-appearance__field casting-appearance__field--inline">
-        <span>Соседние стихи</span>
+        <span>{{ 'appearanceControls.neighborVerses' | translate }}</span>
         <p-toggleButton
           [ngModel]="appearance().bibleVerseContextEnabled !== false"
           (ngModelChange)="update({ bibleVerseContextEnabled: $event })"
-          ariaLabel="Соседние стихи"
-          onLabel="Да"
-          offLabel="Нет"
+          [ariaLabel]="'appearanceControls.neighborVerses' | translate"
+          [onLabel]="'common.yes' | translate"
+          [offLabel]="'common.no' | translate"
         ></p-toggleButton>
       </div>
       <div class="casting-appearance__field">
-        <label for="bibleContextOpacity">Непрозрачность соседних стихов: {{ appearance().bibleVerseContextOpacityPercent ?? 25 }}%</label>
+        <label for="bibleContextOpacity">{{ 'appearanceControls.neighborVersesOpacity' | translate : { percent: appearance().bibleVerseContextOpacityPercent ?? 25 } }}</label>
         <p-slider
           id="bibleContextOpacity"
-          ariaLabel="Непрозрачность соседних стихов"
+          [ariaLabel]="'appearanceControls.neighborVersesOpacityAria' | translate"
           [ngModel]="appearance().bibleVerseContextOpacityPercent ?? 25"
           (ngModelChange)="update({ bibleVerseContextOpacityPercent: $event })"
           [min]="0" [max]="100" [step]="5"
@@ -88,7 +88,7 @@
     <ng-content select="[casting-appearance-font-extra]" />
 
     <div class="casting-appearance__field">
-      <label for="castingTextColor">Цвет текста</label>
+      <label for="castingTextColor">{{ 'appearanceControls.textColor' | translate }}</label>
       <p-colorPicker
         inputId="castingTextColor"
         appendTo="body"
@@ -103,10 +103,10 @@
   <ng-content select="[casting-appearance-extra]" />
 
   <section class="casting-appearance__section">
-    <h3>Тень</h3>
+    <h3>{{ 'appearanceControls.shadow' | translate }}</h3>
 
     <div class="casting-appearance__field">
-      <label for="castingShadowColor">Цвет тени</label>
+      <label for="castingShadowColor">{{ 'appearanceControls.shadowColor' | translate }}</label>
       <p-colorPicker
         inputId="castingShadowColor"
         appendTo="body"
@@ -118,7 +118,7 @@
     </div>
 
     <div class="casting-appearance__field">
-      <label for="castingShadowBlur">Размер тени</label>
+      <label for="castingShadowBlur">{{ 'appearanceControls.shadowBlur' | translate }}</label>
       <p-inputNumber
         inputId="castingShadowBlur"
         [ngModel]="appearance().shadowBlur"
@@ -131,7 +131,7 @@
     </div>
 
     <div class="casting-appearance__field">
-      <label for="castingShadowX">Смещение X</label>
+      <label for="castingShadowX">{{ 'appearanceControls.shadowOffsetX' | translate }}</label>
       <p-inputNumber
         inputId="castingShadowX"
         [ngModel]="appearance().shadowOffsetX"
@@ -144,7 +144,7 @@
     </div>
 
     <div class="casting-appearance__field">
-      <label for="castingShadowY">Смещение Y</label>
+      <label for="castingShadowY">{{ 'appearanceControls.shadowOffsetY' | translate }}</label>
       <p-inputNumber
         inputId="castingShadowY"
         [ngModel]="appearance().shadowOffsetY"
@@ -158,10 +158,10 @@
   </section>
 
   <section class="casting-appearance__section">
-    <h3>Фон</h3>
+    <h3>{{ 'appearanceControls.background' | translate }}</h3>
 
     <div class="casting-appearance__field">
-      <label for="castingBackgroundColor">Цвет фона</label>
+      <label for="castingBackgroundColor">{{ 'appearanceControls.backgroundColor' | translate }}</label>
       <p-colorPicker
         inputId="castingBackgroundColor"
         appendTo="body"
@@ -173,7 +173,7 @@
     </div>
 
     <div class="casting-appearance__field">
-      <label>Картинка фона</label>
+      <label>{{ 'appearanceControls.backgroundImage' | translate }}</label>
       <div class="casting-appearance__background">
         @if (appearance().backgroundImageUrl) {
           <div
@@ -185,14 +185,14 @@
         <button
           pButton
           type="button"
-          label="Выбрать"
+          [label]="'common.select' | translate"
           icon="pi pi-image"
           (click)="backgroundDialogVisible = true"
         ></button>
         <button
           pButton
           type="button"
-          label="Сбросить"
+          [label]="'common.reset' | translate"
           severity="secondary"
           [disabled]="!appearance().backgroundImageUrl"
           (click)="onResetBackground()"
@@ -203,7 +203,7 @@
 </div>
 
 <p-dialog
-  header="Фон трансляции"
+  [header]="'appearanceControls.dialogTitle' | translate"
   [(visible)]="backgroundDialogVisible"
   [modal]="true"
   appendTo="body"

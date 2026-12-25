@@ -23,8 +23,10 @@ import {
 import { PageContainerComponent } from '@lyri-cast/ui-lib';
 import {
   FreeSlidePages,
+  I18nService,
   PAGE_CONTAINER_TEMPLATES,
   Pages,
+  TranslatePipe,
   presenterCommand,
 } from '@lyri-cast/common-browser';
 import { FreeSlideService } from './free-slide.service';
@@ -110,6 +112,7 @@ type SlideNavigationContext = {
     SelectModule,
     PptxProgressDialogComponent,
     ConfirmPopupModule,
+    TranslatePipe,
   ],
   templateUrl: './free-slide.component.html',
   styleUrl: './free-slide.component.scss',
@@ -128,6 +131,7 @@ export class FreeSlideComponent implements AfterViewInit {
   assetStorage = inject(AssetStorageService);
   private readonly pptxFacade = inject(PptxFacadeService);
   private readonly confirmationService = inject(ConfirmationService);
+  private readonly i18n = inject(I18nService);
 
   containerPagePath: (string | Pages)[] = [];
 
@@ -352,15 +356,19 @@ export class FreeSlideComponent implements AfterViewInit {
         }
       });
 
+    const stepReadData = this.i18n.t('freeSlides.pptx.stepReadData');
+    const stepPrepareSlides = this.i18n.t('freeSlides.pptx.stepPrepareSlides');
+    const stepExport = this.i18n.t('freeSlides.pptx.stepExport');
+
     this.exportProgress.set({
       busy: true,
       fileName: presentationName,
       percent: 10,
-      message: 'Подготовка к экспорту...',
+      message: this.i18n.t('freeSlides.pptx.preparingExport'),
       steps: [
-        { label: 'Чтение данных', status: 'active' },
-        { label: 'Подготовка слайдов', status: 'pending' },
-        { label: 'Экспорт PPTX', status: 'pending' },
+        { label: stepReadData, status: 'active' },
+        { label: stepPrepareSlides, status: 'pending' },
+        { label: stepExport, status: 'pending' },
       ],
     });
     this.cdr.markForCheck();
@@ -381,11 +389,11 @@ export class FreeSlideComponent implements AfterViewInit {
           ? {
               ...prev,
               percent: 30,
-              message: 'Обработка слайдов...',
+              message: this.i18n.t('freeSlides.pptx.processingSlides'),
               steps: [
-                { label: 'Чтение данных', status: 'done' },
-                { label: 'Подготовка слайдов', status: 'active' },
-                { label: 'Экспорт PPTX', status: 'pending' },
+                { label: stepReadData, status: 'done' },
+                { label: stepPrepareSlides, status: 'active' },
+                { label: stepExport, status: 'pending' },
               ],
             }
           : prev
@@ -401,12 +409,11 @@ export class FreeSlideComponent implements AfterViewInit {
           ? {
               ...prev,
               percent: 60,
-              message:
-                'Генерация файла презентации (это может занять некоторое время)...',
+              message: this.i18n.t('freeSlides.pptx.generatingFile'),
               steps: [
-                { label: 'Чтение данных', status: 'done' },
-                { label: 'Подготовка слайдов', status: 'done' },
-                { label: 'Экспорт PPTX', status: 'active' },
+                { label: stepReadData, status: 'done' },
+                { label: stepPrepareSlides, status: 'done' },
+                { label: stepExport, status: 'active' },
               ],
             }
           : prev
@@ -430,11 +437,11 @@ export class FreeSlideComponent implements AfterViewInit {
               ...prev,
               busy: false,
               percent: 100,
-              message: 'Экспорт завершён',
+              message: this.i18n.t('freeSlides.pptx.exportDone'),
               steps: [
-                { label: 'Чтение данных', status: 'done' },
-                { label: 'Подготовка слайдов', status: 'done' },
-                { label: 'Экспорт PPTX', status: 'done' },
+                { label: stepReadData, status: 'done' },
+                { label: stepPrepareSlides, status: 'done' },
+                { label: stepExport, status: 'done' },
               ],
             }
           : prev
@@ -451,7 +458,7 @@ export class FreeSlideComponent implements AfterViewInit {
               ...prev,
               busy: false,
               percent: 100,
-              message: 'Экспорт завершился с ошибкой',
+              message: this.i18n.t('freeSlides.pptx.exportError'),
               steps: prev.steps.map((step) =>
                 step.status === 'active' ? { ...step, status: 'error' } : step
               ),
@@ -763,10 +770,12 @@ export class FreeSlideComponent implements AfterViewInit {
     this.confirmationService.confirm({
       key: 'delete-slide',
       target: event.currentTarget,
-      message: `Удалить «${slide.name}»?`,
+      message: this.i18n.t('freeSlides.confirmDeleteSlide', {
+        name: slide.name,
+      }),
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Удалить',
-      rejectLabel: 'Отмена',
+      acceptLabel: this.i18n.t('common.delete'),
+      rejectLabel: this.i18n.t('common.cancel'),
       acceptButtonProps: { severity: 'danger' },
       accept: () => void this.deleteSlide(slide.id),
     });

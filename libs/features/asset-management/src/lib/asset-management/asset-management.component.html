@@ -9,7 +9,7 @@
     <p-fileupload
       mode="basic"
       name="assets[]"
-      chooseLabel="Upload"
+      [chooseLabel]="'common.upload' | translate"
       icon="pi pi-upload"
       [multiple]="true"
       [customUpload]="true"
@@ -19,7 +19,7 @@
     <button
       pButton
       type="button"
-      label="Refresh"
+      [label]="'common.refresh' | translate"
       icon="pi pi-refresh"
       (click)="loadAssets()"
       class="p-button-secondary"
@@ -27,10 +27,10 @@
     <button
       pButton
       type="button"
-      label="Delete unused"
+      [label]="'assets.deleteUnused' | translate"
       icon="pi pi-trash"
       class="p-button-danger"
-      pTooltip="Delete assets that are not linked to presentation slides"
+      [pTooltip]="'assets.deleteUnusedTooltip' | translate"
       tooltipPosition="top"
       (click)="confirmDeleteUnusedAssets($event)"
     ></button>
@@ -49,13 +49,13 @@
     >
     <ng-template pTemplate="header">
       <tr>
-        <th style="width: 30%">Source / Name</th>
-        <th style="width: 12%">Preview</th>
-        <th>Type</th>
-        <th>Size</th>
-        <th>Created</th>
-        <th style="width: 18rem">Used in</th>
-        <th style="width: 8rem">Actions</th>
+        <th style="width: 30%">{{ 'assets.colSourceName' | translate }}</th>
+        <th style="width: 12%">{{ 'assets.colPreview' | translate }}</th>
+        <th>{{ 'assets.colType' | translate }}</th>
+        <th>{{ 'assets.colSize' | translate }}</th>
+        <th>{{ 'assets.colCreated' | translate }}</th>
+        <th style="width: 18rem">{{ 'assets.colUsedIn' | translate }}</th>
+        <th style="width: 8rem">{{ 'assets.colActions' | translate }}</th>
       </tr>
     </ng-template>
     <ng-template pTemplate="body" let-rowNode let-rowData="rowData">
@@ -74,8 +74,7 @@
               <div class="asset-source-title">
                 <span>{{ rowData.name }}</span>
                 <small>
-                  {{ rowData.assetsCount }} asset(s),
-                  {{ rowData.slidesCount }} slide(s)
+                  {{ 'assets.groupSummary' | translate : { assets: rowData.assetsCount, slides: rowData.slidesCount } }}
                 </small>
               </div>
             } @else if (isAssetRow(rowData)) {
@@ -88,9 +87,9 @@
             <button
               pButton
               type="button"
-              aria-label="Open image"
+              [attr.aria-label]="'assets.openImage' | translate"
               class="p-button-text preview-button"
-              pTooltip="Open image"
+              [pTooltip]="'assets.openImage' | translate"
               tooltipPosition="top"
               (click)="$event.stopPropagation(); openGallery(rowData.asset)"
             >
@@ -125,7 +124,7 @@
               <a
                 class="asset-link"
                 [routerLink]="reference.routerLink"
-                pTooltip="Open presentation"
+                [pTooltip]="'assets.openPresentation' | translate"
                 tooltipPosition="top"
                 (click)="$event.stopPropagation()"
               >
@@ -138,7 +137,7 @@
               </a>
             }
           } @else if (isAssetRow(rowData)) {
-            <span class="asset-links__empty">Not linked</span>
+            <span class="asset-links__empty">{{ 'assets.notLinked' | translate }}</span>
           }
         </td>
         <td class="asset-cell">
@@ -149,7 +148,7 @@
                 type="button"
                 icon="pi pi-eye"
                 class="p-button-text p-button-sm"
-                pTooltip="Open gallery"
+                [pTooltip]="'assets.openGallery' | translate"
                 tooltipPosition="top"
                 (click)="$event.stopPropagation(); openGallery(rowData.asset)"
               ></button>
@@ -158,7 +157,7 @@
                 type="button"
                 icon="pi pi-copy"
                 class="p-button-text p-button-sm"
-                pTooltip="Copy image"
+                [pTooltip]="'assets.copyImage' | translate"
                 tooltipPosition="top"
                 (click)="
                   $event.stopPropagation(); copyAssetImage(rowData.asset)
@@ -170,7 +169,7 @@
               type="button"
               icon="pi pi-trash"
               class="p-button-text p-button-sm p-button-danger"
-              pTooltip="Delete asset"
+              [pTooltip]="'assets.deleteAsset' | translate"
               tooltipPosition="top"
               (click)="
                 $event.stopPropagation();
@@ -183,7 +182,7 @@
               type="button"
               icon="pi pi-trash"
               class="p-button-text p-button-sm p-button-danger"
-              pTooltip="Delete group assets"
+              [pTooltip]="'assets.deleteGroup' | translate"
               tooltipPosition="top"
               (click)="
                 $event.stopPropagation();
@@ -196,7 +195,7 @@
     </ng-template>
     <ng-template pTemplate="emptymessage">
       <tr>
-        <td colspan="7">No assets found.</td>
+        <td colspan="7">{{ 'assets.noAssetsFound' | translate }}</td>
       </tr>
     </ng-template>
   </p-treetable>
@@ -224,7 +223,7 @@
               pButton
               type="button"
               icon="pi pi-chevron-left"
-              aria-label="Previous image"
+              [attr.aria-label]="'assets.prevImage' | translate"
               class="p-button-text p-button-rounded gallery-nav gallery-nav--prev"
               (click)="$event.stopPropagation(); showPreviousGalleryItem()"
             ></button>
@@ -239,7 +238,7 @@
               pButton
               type="button"
               icon="pi pi-chevron-right"
-              aria-label="Next image"
+              [attr.aria-label]="'assets.nextImage' | translate"
               class="p-button-text p-button-rounded gallery-nav gallery-nav--next"
               (click)="$event.stopPropagation(); showNextGalleryItem()"
             ></button>
@@ -284,7 +283,7 @@
               pButton
               type="button"
               icon="pi pi-copy"
-              label="Copy"
+              [label]="'common.copy' | translate"
               class="p-button-sm"
               (click)="copyAssetImage(item.asset)"
             ></button>
@@ -292,7 +291,7 @@
               pButton
               type="button"
               icon="pi pi-trash"
-              label="Delete"
+              [label]="'common.delete' | translate"
               class="p-button-sm p-button-danger"
               (click)="confirmDeleteAsset($event, item.asset)"
             ></button>
@@ -309,7 +308,7 @@
         <button
           pButton
           type="button"
-          [label]="'Delete (' + selectedCount + ')'"
+          [label]="'assets.deleteSelectedBtn' | translate : { count: selectedCount }"
           icon="pi pi-trash"
           class="p-button-danger"
           (click)="confirmDeleteSelected($event)"
@@ -317,7 +316,7 @@
       </div>
       <div class="p-toolbar-group-end">
         <span class="selected-count"
-          >{{ selectedCount }} item(s) selected</span
+          >{{ 'assets.selectedCount' | translate : { count: selectedCount } }}</span
           >
         </div>
       </p-toolbar>

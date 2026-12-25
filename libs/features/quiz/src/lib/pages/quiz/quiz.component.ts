@@ -13,8 +13,10 @@ import { FormsModule } from '@angular/forms';
 import { PageContainerComponent } from '@lyri-cast/ui-lib';
 import {
   BridgeService,
+  I18nService,
   PAGE_CONTAINER_TEMPLATES,
   Pages,
+  TranslatePipe,
 } from '@lyri-cast/common-browser';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -69,6 +71,7 @@ import { NgScrollbarModule } from 'ngx-scrollbar';
     QuizSidebarComponent,
     QuizTeamsPanelComponent,
     QuizTopicsPanelComponent,
+    TranslatePipe,
   ],
   templateUrl: './quiz.component.html',
   styleUrls: ['./quiz.component.scss'],
@@ -91,6 +94,7 @@ export class QuizComponent implements OnInit {
   private readonly bridge = inject(BridgeService);
   private readonly messageService = inject(MessageService);
   private readonly game = inject(QuizGameService);
+  private readonly i18n = inject(I18nService);
 
   // Контекстное меню для нижней таблицы вопросов
   quizTableMenuItems: MenuItem[] = [];
@@ -142,29 +146,35 @@ export class QuizComponent implements OnInit {
     this.isLoading = false;
     this.cdr.markForCheck();
 
-    this.quizTableMenuItems = [
+    this.quizTableMenuItems = this.buildQuizTableMenuItems(false);
+  }
+
+  private buildQuizTableMenuItems(answered: boolean): MenuItem[] {
+    return [
       {
-        label: 'Показать на экране',
+        label: this.i18n.t('quiz.showOnScreen'),
         icon: 'pi pi-desktop',
         command: () => this.triggerShowQuestionFromContext(),
       },
       {
-        label: 'Верно',
+        label: this.i18n.t('quiz.correct'),
         icon: 'pi pi-check',
         command: () => this.triggerMarkCorrectFromContext(),
+        disabled: answered,
       },
       {
-        label: 'Неверно',
+        label: this.i18n.t('quiz.wrong'),
         icon: 'pi pi-times',
         command: () => this.triggerMarkWrongFromContext(),
+        disabled: answered,
       },
       {
-        label: 'Показать ответ',
+        label: this.i18n.t('quiz.showAnswer'),
         icon: 'pi pi-comment',
         command: () => this.triggerShowAnswerFromContext(),
       },
       {
-        label: 'К вопросу',
+        label: this.i18n.t('quiz.goToQuestion'),
         icon: 'pi pi-arrow-down',
         command: () => this.triggerScrollToQuestionFromContext(),
       },
@@ -183,13 +193,8 @@ export class QuizComponent implements OnInit {
     // дизейблим пункты "Верно" / "Неверно" для уже отвеченных или сгоревших вопросов
     const topic = this.topics.find((t) => t.id === topicId);
     const question = topic?.questions.find((q) => q.id === questionId);
-    const answered = !!question && (question.solved || question.burned);
-    if (this.quizTableMenuItems[1]) {
-      this.quizTableMenuItems[1].disabled = answered;
-    }
-    if (this.quizTableMenuItems[2]) {
-      this.quizTableMenuItems[2].disabled = answered;
-    }
+    const answered = Boolean(question && (question.solved || question.burned));
+    this.quizTableMenuItems = this.buildQuizTableMenuItems(answered);
 
     this.quizTableCm?.show(event);
   }
@@ -200,8 +205,8 @@ export class QuizComponent implements OnInit {
     if (!this.selectedTeamId) {
       this.messageService.add({
         severity: 'warn',
-        summary: 'Команда не выбрана',
-        detail: 'Сначала выберите команду для текущего вопроса.',
+        summary: this.i18n.t('quiz.noTeamSelectedSummary'),
+        detail: this.i18n.t('quiz.noTeamSelectedDetail'),
       });
       return;
     }
@@ -254,8 +259,8 @@ export class QuizComponent implements OnInit {
     if (!this.selectedTeamId) {
       this.messageService.add({
         severity: 'warn',
-        summary: 'Команда не выбрана',
-        detail: 'Сначала выберите команду для текущего вопроса.',
+        summary: this.i18n.t('quiz.noTeamSelectedSummary'),
+        detail: this.i18n.t('quiz.noTeamSelectedDetail'),
       });
       return;
     }

@@ -22,11 +22,13 @@ import {
 import {
   AppUpdateService,
   FreeSlidePages,
+  I18nService,
   MainComponentService,
   OnboardingHelpService,
   PAGE_CONTAINER_TEMPLATES,
   Pages,
   PageTitlesMap,
+  TranslatePipe,
   UserSettingsService,
 } from '@lyri-cast/common-browser';
 import { HttpClient } from '@angular/common/http';
@@ -81,6 +83,7 @@ import { IStepOption, TourPrimeNgModule, TourService } from 'ngx-ui-tour-primeng
     TourPrimeNgModule,
     Badge,
     ButtonDirective,
+    TranslatePipe,
   ],
   templateUrl: './main.component.html',
   styleUrl: './main.component.scss',
@@ -162,45 +165,51 @@ export class MainComponent implements OnInit {
     settings: 'menu:settings',
   } as const;
 
-  readonly onboardingMenuSteps: IStepOption[] = [
+  private readonly userSettings = inject(UserSettingsService);
+  readonly i18n = inject(I18nService);
+
+  readonly onboardingMenuSteps = computed<IStepOption[]>(() => [
     {
       anchorId: this.menuAnchors.bible,
-      title: 'Библия',
-      content: 'Модуль для отображения текста Библии.',
+      title: this.i18n.t('nav.bible'),
+      content: this.i18n.t('shell.onboardingSteps.bible'),
     },
     {
       anchorId: this.menuAnchors.songs,
-      title: 'Песни',
-      content: 'Мудуль для отображения песен на проекторе',
+      title: this.userSettings.newSongsEnabled()
+        ? this.i18n.t('nav.songsNew')
+        : this.i18n.t('nav.songs'),
+      content: this.i18n.t('shell.onboardingSteps.songs'),
     },
     {
       anchorId: this.menuAnchors.freeSlide,
-      title: 'Слайды',
-      content: 'Модуль презентаций/слайдов: создание и показ контента на проектор.',
+      title: this.i18n.t('nav.freeSlides'),
+      content: this.i18n.t('shell.onboardingSteps.freeSlides'),
     },
     {
       anchorId: this.menuAnchors.quiz,
-      title: 'Викторина',
-      content: 'Раздел викторин (настройка и проведение).',
+      title: this.i18n.t('nav.quiz'),
+      content: this.i18n.t('shell.onboardingSteps.quiz'),
     },
     {
       anchorId: this.menuAnchors.settings,
-      title: 'Настройки',
-      content: 'Глобальные настройки приложения (темы, поведение, интеграции).',
+      title: this.i18n.t('nav.settings'),
+      content: this.i18n.t('shell.onboardingSteps.settings'),
     },
-  ];
+  ]);
 
-  private readonly userSettings = inject(UserSettingsService);
   readonly pages = computed<MenuItem[]>(() => [
     {
       routerLink: ['./', Pages.BIBLE_FEATURE, Pages.BIBLE],
-      label: PageTitlesMap.get(Pages.BIBLE) ?? Pages.BIBLE,
+      label: this.i18n.t('nav.bible'),
       icon: 'bible',
       visible: true,
     },
     {
       routerLink: ['./', ...this.userSettings.songsPagePath().slice(1)],
-      label: this.userSettings.newSongsEnabled() ? 'Песни2' : (PageTitlesMap.get(Pages.SONGS) ?? Pages.SONGS),
+      label: this.userSettings.newSongsEnabled()
+        ? this.i18n.t('nav.songsNew')
+        : this.i18n.t('nav.songs'),
       // icon: 'pi-volume-up'
       icon: 'song_lyrics',
       tourAnchorId: this.menuAnchors.songs,
@@ -208,26 +217,26 @@ export class MainComponent implements OnInit {
     },
     {
       routerLink: ['./', Pages.FREE_SLIDE_FEATURE, FreeSlidePages.MAIN],
-      label: PageTitlesMap.get(Pages.FREE_SLIDE) ?? FreeSlidePages.SLIDE,
+      label: this.i18n.t('nav.freeSlides'),
       icon: 'storyboard',
       visible: true,
     },
     {
       routerLink: ['./', Pages.PROGRAMS],
-      label: PageTitlesMap.get(Pages.PROGRAMS) ?? Pages.PROGRAMS,
+      label: this.i18n.t('nav.programs'),
       disabled: true,
       icon: 'storyboard',
       visible: true,
     },
     {
       routerLink: ['./', Pages.QUIZ_FEATURE, Pages.QUIZ],
-      label: PageTitlesMap.get(Pages.QUIZ) ?? 'Викторина',
+      label: this.i18n.t('nav.quiz'),
       icon: 'grid',
       visible: true,
     },
     {
       routerLink: ['./', Pages.SETTINGS],
-      label: PageTitlesMap.get(Pages.SETTINGS) ?? Pages.SETTINGS,
+      label: this.i18n.t('nav.settings'),
       icon: 'control',
       visible: true,
     },
@@ -439,7 +448,7 @@ export class MainComponent implements OnInit {
     if (this.canTourEnd(this.tourService)) {
       this.tourService.end();
     }
-    this.tourService.initialize(this.onboardingMenuSteps);
+    this.tourService.initialize(this.onboardingMenuSteps());
     this.tourService.start();
   }
 

@@ -1,4 +1,6 @@
 export * from './lib/services';
+export * from './lib/i18n';
+export * from './lib/pipes/translate.pipe';
 
 export * from './lib/pages.types';
 

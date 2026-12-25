@@ -38,6 +38,7 @@ import { Ripple } from 'primeng/ripple';
 import { SvgIconComponent } from '@lyri-cast/svg-icons';
 import { ScrollPanelModule } from 'primeng/scrollpanel';
 import { CheckboxModule } from 'primeng/checkbox';
+import { I18nService, TranslatePipe } from '@lyri-cast/common-browser';
 import { SlideTransitionPreviewComponent } from './slide-transition-preview.component';
 
 @Component({
@@ -55,6 +56,7 @@ import { SlideTransitionPreviewComponent } from './slide-transition-preview.comp
     ScrollPanelModule,
     CheckboxModule,
     SlideTransitionPreviewComponent,
+    TranslatePipe,
   ],
   templateUrl: './slide-transition-editor.component.html',
   styleUrls: ['./slide-transition-editor.component.scss'],
@@ -63,26 +65,26 @@ import { SlideTransitionPreviewComponent } from './slide-transition-preview.comp
 export class SlideTransitionEditorComponent {
   private readonly store = inject(Store);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nService);
 
   readonly transitionPresets = TRANSITION_PRESETS;
-  readonly easingOptions: { label: string; value: TransitionEasing }[] = [
-    { label: 'Линейный', value: 'linear' },
-    { label: 'Ускорение', value: 'easeIn' },
-    { label: 'Замедление', value: 'easeOut' },
-    { label: 'Ускорение и замедление', value: 'easeInOut' },
-    { label: 'Ускорение (квадрат)', value: 'easeInQuad' },
-    { label: 'Замедление (квадрат)', value: 'easeOutQuad' },
-    { label: 'Ускорение и замедление (квадрат)', value: 'easeInOutQuad' },
-    { label: 'Ускорение (кубический)', value: 'easeInCubic' },
-    { label: 'Замедление (кубический)', value: 'easeOutCubic' },
-    { label: 'Ускорение и замедление (кубический)', value: 'easeInOutCubic' },
-    { label: 'Ускорение (четвертая степень)', value: 'easeInQuart' },
-    { label: 'Замедление (четвертая степень)', value: 'easeOutQuart' },
-    {
-      label: 'Ускорение и замедление (четвертая степень)',
-      value: 'easeInOutQuart',
-    },
-  ];
+  get easingOptions(): { label: string; value: TransitionEasing }[] {
+    return [
+      { label: this.i18n.t('freeSlides.transitions.easings.linear'), value: 'linear' },
+      { label: this.i18n.t('freeSlides.transitions.easings.easeIn'), value: 'easeIn' },
+      { label: this.i18n.t('freeSlides.transitions.easings.easeOut'), value: 'easeOut' },
+      { label: this.i18n.t('freeSlides.transitions.easings.easeInOut'), value: 'easeInOut' },
+      { label: this.i18n.t('freeSlides.transitions.easings.easeInQuad'), value: 'easeInQuad' },
+      { label: this.i18n.t('freeSlides.transitions.easings.easeOutQuad'), value: 'easeOutQuad' },
+      { label: this.i18n.t('freeSlides.transitions.easings.easeInOutQuad'), value: 'easeInOutQuad' },
+      { label: this.i18n.t('freeSlides.transitions.easings.easeInCubic'), value: 'easeInCubic' },
+      { label: this.i18n.t('freeSlides.transitions.easings.easeOutCubic'), value: 'easeOutCubic' },
+      { label: this.i18n.t('freeSlides.transitions.easings.easeInOutCubic'), value: 'easeInOutCubic' },
+      { label: this.i18n.t('freeSlides.transitions.easings.easeInQuart'), value: 'easeInQuart' },
+      { label: this.i18n.t('freeSlides.transitions.easings.easeOutQuart'), value: 'easeOutQuart' },
+      { label: this.i18n.t('freeSlides.transitions.easings.easeInOutQuart'), value: 'easeInOutQuart' },
+    ];
+  }
 
   transitionForm = new FormGroup(
     {

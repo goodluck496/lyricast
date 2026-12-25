@@ -1,4 +1,10 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import {
+  AppLanguage,
+  DEFAULT_APP_LANGUAGE,
+  isAppLanguage,
+  LANGUAGE_STORAGE_KEY,
+} from '../i18n/i18n.types';
 import { Pages } from '../pages.types';
 import type { AmbientBackgroundPresetId } from './ambient-background.service';
 import { WindowService } from './window.service';
@@ -9,6 +15,7 @@ export type UserAppearanceSettings = {
   snowEnabled?: boolean;
   ambientBackgroundEnabled?: boolean;
   ambientBackgroundPreset?: AmbientBackgroundPresetId;
+  language?: AppLanguage;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -17,6 +24,7 @@ export class UserSettingsService {
   private loading?: Promise<UserAppearanceSettings | null>;
   private saving = Promise.resolve();
   private songsChoiceChanged = false;
+  private languageChoiceChanged = false;
   private readonly newSongs = signal(this.readNewSongsPreference());
   readonly newSongsEnabled = this.newSongs.asReadonly();
   readonly songsPagePath = computed(() => this.newSongsEnabled()
@@ -28,6 +36,12 @@ export class UserSettingsService {
     this.newSongs.set(enabled);
     this.cacheNewSongsPreference(enabled);
     return this.saveSnapshot({ newSongsEnabled: enabled });
+  }
+
+  saveLanguage(language: AppLanguage): Promise<void> {
+    this.languageChoiceChanged = true;
+    this.cacheLanguagePreference(language);
+    return this.saveSnapshot({ language });
   }
 
   loadAndApplyAppearance(): Promise<UserAppearanceSettings | null> {
@@ -47,7 +61,9 @@ export class UserSettingsService {
     }
 
     if (!loaded || typeof loaded !== 'object') {
-      return null;
+      return {
+        language: this.resolveLanguage(undefined),
+      };
     }
 
     if ('newSongsEnabled' in loaded && typeof loaded.newSongsEnabled === 'boolean' && !this.songsChoiceChanged) {
@@ -55,11 +71,19 @@ export class UserSettingsService {
       this.cacheNewSongsPreference(loaded.newSongsEnabled);
     }
 
+    const loadedLanguage = 'language' in loaded ? loaded.language : undefined;
+    const resolvedLanguage = this.resolveLanguage(loadedLanguage);
+    if (isAppLanguage(loadedLanguage) && !this.languageChoiceChanged) {
+      this.cacheLanguagePreference(loadedLanguage);
+    }
+
     const s = loaded as any;
     const html = document.documentElement;
     const body = document.body;
 
-    const result: UserAppearanceSettings = {};
+    const result: UserAppearanceSettings = {
+      language: resolvedLanguage,
+    };
 
     try {
       if (s.theme === 'dark' || s.theme === 'light') {
@@ -126,8 +150,43 @@ export class UserSettingsService {
     snowEnabled: boolean;
     ambientBackgroundEnabled: boolean;
     ambientBackgroundPreset: AmbientBackgroundPresetId;
+    language?: AppLanguage;
   }): Promise<void> {
+    if (isAppLanguage(settings.language)) {
+      this.languageChoiceChanged = true;
+      this.cacheLanguagePreference(settings.language);
+    }
     return this.saveSnapshot(settings);
+  }
+
+  private resolveLanguage(electronLanguage: unknown): AppLanguage {
+    if (isAppLanguage(electronLanguage)) {
+      return electronLanguage;
+    }
+
+    const cached = this.readLanguagePreference();
+    if (cached) {
+      return cached;
+    }
+
+    return DEFAULT_APP_LANGUAGE;
+  }
+
+  private readLanguagePreference(): AppLanguage | null {
+    try {
+      const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+      return isAppLanguage(stored) ? stored : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private cacheLanguagePreference(language: AppLanguage): void {
+    try {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    } catch {
+      /* Electron settings remain the persistent source. */
+    }
   }
 
   private readNewSongsPreference(): boolean {

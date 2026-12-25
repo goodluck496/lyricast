@@ -7,8 +7,8 @@
     <table class="quiz-casting__table">
       <thead>
         <tr>
-          <th class="quiz-casting__th quiz-casting__th--topic">Тема вопросов</th>
-          <th class="quiz-casting__th" colspan="5">Баллы</th>
+          <th class="quiz-casting__th quiz-casting__th--topic">{{ 'quiz.topicHeader' | translate }}</th>
+          <th class="quiz-casting__th" colspan="5">{{ 'quiz.pointsHeader' | translate }}</th>
         </tr>
         <tr class="quiz-casting__subheader">
           <th></th>
@@ -40,7 +40,7 @@
   </div>
 
   <ng-template #noData>
-    <div class="quiz-casting__empty">Нет данных викторины. Сначала настройте и сохраните её.</div>
+    <div class="quiz-casting__empty">{{ 'quiz.noQuizData' | translate }}</div>
   </ng-template>
 
   <ng-template #emptyCell>
@@ -64,19 +64,17 @@
     [class.quiz-casting__current--visible]="!!currentQuestion && !showStats"
   >
     <div class="quiz-casting__current-header">
-      <div class="quiz-casting__current-topic">Текущий вопрос</div>
+      <div class="quiz-casting__current-topic">{{ 'quiz.currentQuestion' | translate }}</div>
       <div class="quiz-casting__current-points">
-        Баллы: {{ currentQuestion?.points ?? 0 }}
+        {{ 'quiz.pointsValue' | translate : { points: currentQuestion?.points ?? 0 } }}
       </div>
     </div>
     <div class="quiz-casting__current-question">
       <div class="current-question__topic">
-        Тема:
-        {{ currentTopicTitle || '—' }}
+        {{ 'quiz.topicValue' | translate : { topic: currentTopicTitle || '—' } }}
       </div>
       <div class="current-question__team">
-        Команда:
-        {{ currentTeamName || '—' }}
+        {{ 'quiz.teamValue' | translate : { team: currentTeamName || '—' } }}
       </div>
       <div
         class="current-question__fit-wrapper"
@@ -89,18 +87,18 @@
             answerStatus === 'correct'
               ? (
                   lastCorrectType === 'bonus'
-                    ? ('Поздравляем с бонусом в ' + (lastCorrectDelta ?? currentQuestion?.points ?? 0) + ' баллов')
-                    : 'И это правильный ответ!'
+                    ? ('quiz.bonusCongrats' | translate : { points: lastCorrectDelta ?? currentQuestion?.points ?? 0 })
+                    : ('quiz.correctAnswerMsg' | translate)
                 )
               : showAnswer
-                ? ('Ответ: ' + (currentQuestion?.answer || ''))
-                : (currentQuestion?.text || 'Здесь будет отображаться текущий вопрос викторины')
+                ? ('quiz.answerValue' | translate : { answer: currentQuestion?.answer || '' })
+                : (currentQuestion?.text || ('quiz.questionPlaceholder' | translate))
           }}
         </h2>
       </div>
     </div>
     <div class="quiz-casting__timer">
-      Время: {{ remainingSeconds ?? 0 }} сек
+      {{ 'quiz.timeRemaining' | translate : { seconds: remainingSeconds ?? 0 } }}
     </div>
   </div>
 

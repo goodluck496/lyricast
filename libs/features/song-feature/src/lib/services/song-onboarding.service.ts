@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { IStepOption, TourService } from 'ngx-ui-tour-primeng';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { I18nService } from '@lyri-cast/common-browser';
 import { fromEvent, merge } from 'rxjs';
 
 type TourEndLike = {
@@ -31,6 +32,7 @@ type SongStepOption = IStepOption & {
 export class SongOnboardingService {
   private readonly tourService = inject(TourService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nService);
 
   private isRunning = false;
   private currentAnchorId: string | null = null;
@@ -77,86 +79,84 @@ export class SongOnboardingService {
     }
   }
 
-  private readonly steps: SongStepOption[] = [
-    {
-      anchorId: 'songs:dict',
-      title: 'Справочник',
-      content: 'Сначала выбери справочник песен.',
-      enableBackdrop: true,
-      isAsync: false,
-      placement: 'bottom',
-
-    },
-    {
-      anchorId: 'songs:song',
-      title: 'Песня',
-      content: 'Выбери песню из списка.',
-      enableBackdrop: false,
-      isAsync: true,
-    },
-    {
-      anchorId: 'songs:lyric-index-0',
-      title: 'Куплет',
-      content: 'Кликни по куплету/строке, чтобы выбрать её для трансляции.',
-      nextOnAnchorClick: true,
-      enableBackdrop: false,
-      isAsync: true,
-    },
-    {
-      anchorId: 'songs:lyric-count',
-      title: 'Разделение на блоки',
-      content:
-        'Куплет/припев можно разделить на части, чтобы больше текста вместил слайд. ' +
-        'Некоторые песни поделены автоматически, но этим селектором можно сбросить это разделение.',
-      enableBackdrop: true,
-      isAsync: true,
-    },
-    {
-      anchorId: 'songs:cast-start',
-      title: 'Транслировать',
-      content: 'Нажми «Транслировать», чтобы открыть окно трансляции.',
-      nextOnAnchorClick: true,
-      enableBackdrop: true,
-      isAsync: true,
-    },
-    {
-      anchorId: 'songs:lyric',
-      title: 'Переключение куплетов',
-      content:
-        'Можно выбрать другой куплет кликом. Также куплетами можно переключаться стрелками на клавиатуре или презентером.',
-      nextOnAnchorClick: true,
-      enableBackdrop: false,
-      isAsync: true,
-    },
-    {
-      anchorId: 'songs:cast-stop',
-      title: 'Остановить',
-      content: 'Нажми «Остановить», чтобы поставить трансляцию на паузу.',
-      nextOnAnchorClick: true,
-      placement: 'left',
-      enableBackdrop: false,
-      isAsync: true,
-    },
-    {
-      anchorId: 'history',
-      title: 'История',
-      content: 'В истории можно быстро переключаться между ранее выбранными фрагментами.',
-      enableBackdrop: false,
-      isAsync: true,
-    },
-  ].map((el) => ({
-    ...el,
-    prevBtnTitle: 'Назад',
-    nextBtnTitle: 'Вперед',
-    endBtnTitle: 'Конец',
-  }));
+  private buildSteps(): SongStepOption[] {
+    return [
+      {
+        anchorId: 'songs:dict',
+        title: this.i18n.t('songs.onboarding.dictTitle'),
+        content: this.i18n.t('songs.onboarding.dictContent'),
+        enableBackdrop: true,
+        isAsync: false,
+        placement: 'bottom',
+      },
+      {
+        anchorId: 'songs:song',
+        title: this.i18n.t('songs.onboarding.songTitle'),
+        content: this.i18n.t('songs.onboarding.songContent'),
+        enableBackdrop: false,
+        isAsync: true,
+      },
+      {
+        anchorId: 'songs:lyric-index-0',
+        title: this.i18n.t('songs.onboarding.coupletTitle'),
+        content: this.i18n.t('songs.onboarding.coupletContent'),
+        nextOnAnchorClick: true,
+        enableBackdrop: false,
+        isAsync: true,
+      },
+      {
+        anchorId: 'songs:lyric-count',
+        title: this.i18n.t('songs.onboarding.splitTitle'),
+        content: this.i18n.t('songs.onboarding.splitContent'),
+        enableBackdrop: true,
+        isAsync: true,
+      },
+      {
+        anchorId: 'songs:cast-start',
+        title: this.i18n.t('common.casting.start'),
+        content: this.i18n.t('songs.onboarding.castStartContent'),
+        nextOnAnchorClick: true,
+        enableBackdrop: true,
+        isAsync: true,
+      },
+      {
+        anchorId: 'songs:lyric',
+        title: this.i18n.t('songs.onboarding.switchTitle'),
+        content: this.i18n.t('songs.onboarding.switchContent'),
+        nextOnAnchorClick: true,
+        enableBackdrop: false,
+        isAsync: true,
+      },
+      {
+        anchorId: 'songs:cast-stop',
+        title: this.i18n.t('common.casting.stop'),
+        content: this.i18n.t('songs.onboarding.castStopContent'),
+        nextOnAnchorClick: true,
+        placement: 'left',
+        enableBackdrop: false,
+        isAsync: true,
+      },
+      {
+        anchorId: 'history',
+        title: this.i18n.t('navigator.history'),
+        content: this.i18n.t('songs.onboarding.historyContent'),
+        enableBackdrop: false,
+        isAsync: true,
+      },
+    ].map((el) => ({
+      ...el,
+      prevBtnTitle: this.i18n.t('common.back'),
+      nextBtnTitle: this.i18n.t('common.forward'),
+      endBtnTitle: this.i18n.t('common.finish'),
+    }));
+  }
 
   start(): void {
     if (this.canTourEnd(this.tourService)) {
       this.tourService.end();
     }
 
-    this.tourService.initialize(this.steps);
+    this.tourService.initialize(this.buildSteps());
     this.isRunning = true;
 
     this.bindStepTracking();
@@ -165,8 +165,9 @@ export class SongOnboardingService {
   }
 
   startFrom(anchorId: string): void {
-    const index = this.steps.findIndex((s) => s.anchorId === anchorId);
-    const steps = index >= 0 ? this.steps.slice(index) : this.steps;
+    const allSteps = this.buildSteps();
+    const index = allSteps.findIndex((s) => s.anchorId === anchorId);
+    const steps = index >= 0 ? allSteps.slice(index) : allSteps;
 
     if (this.canTourEnd(this.tourService)) {
       this.tourService.end();

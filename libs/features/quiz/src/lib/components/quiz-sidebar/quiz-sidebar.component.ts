@@ -25,6 +25,7 @@ import {
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { QuizSummary } from '../../quiz.types';
 import { FloatLabel } from 'primeng/floatlabel';
+import { I18nService, TranslatePipe } from '@lyri-cast/common-browser';
 import { QuizStatsTableComponent } from '../quiz-stats-table/quiz-stats-table.component';
 
 @Component({
@@ -42,6 +43,7 @@ import { QuizStatsTableComponent } from '../quiz-stats-table/quiz-stats-table.co
     FloatLabel,
     ButtonIcon,
     QuizStatsTableComponent,
+    TranslatePipe,
   ],
   templateUrl: './quiz-sidebar.component.html',
   styleUrl: './quiz-sidebar.component.scss',
@@ -54,6 +56,7 @@ export class QuizSidebarComponent implements OnInit {
   private readonly messageService = inject(MessageService);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly i18n = inject(I18nService);
 
   @Input() selectOnly = false;
 
@@ -151,8 +154,8 @@ export class QuizSidebarComponent implements OnInit {
     if (!title) {
       this.messageService.add({
         severity: 'warn',
-        summary: 'Название не задано',
-        detail: 'Введите название новой викторины.',
+        summary: this.i18n.t('quiz.nameNotSetSummary'),
+        detail: this.i18n.t('quiz.nameNotSetDetail'),
       });
       return;
     }
@@ -177,8 +180,10 @@ export class QuizSidebarComponent implements OnInit {
     }
     this.confirmationService.confirm({
       target: event.currentTarget as HTMLElement,
-      message: `Удалить викторину "${quiz.title}"? Это действие нельзя отменить.`,
+      message: this.i18n.t('quiz.confirmDeleteQuiz', { title: quiz.title }),
       icon: 'pi pi-exclamation-triangle',
+      acceptLabel: this.i18n.t('common.delete'),
+      rejectLabel: this.i18n.t('common.cancel'),
       acceptButtonStyleClass: 'p-button-danger p-button-sm',
       rejectButtonStyleClass: 'p-button-text p-button-sm',
       accept: () => this.deleteSelectedQuiz(),

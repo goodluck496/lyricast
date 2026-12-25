@@ -14,7 +14,7 @@
           #searchInput
           pInputText
           type="text"
-          placeholder="Поиск по тексту или номер стиха..."
+          [placeholder]="'bible.chapterSearchPlaceholder' | translate"
           [ngModel]="searchQuery()"
           (ngModelChange)="onSearchInput($event)"
           (focus)="isSearchFocused.set(true)"
@@ -44,7 +44,7 @@
             severity="secondary"
             class="bible-chapter-search-floating__nav-btn"
             (click)="prevMatch()"
-            title="Предыдущее совпадение (Shift+Enter)"
+            [title]="'bible.prevMatch' | translate"
           ></button>
           <button
             pButton
@@ -54,7 +54,7 @@
             severity="secondary"
             class="bible-chapter-search-floating__nav-btn"
             (click)="nextMatch()"
-            title="Следующее совпадение (Enter)"
+            [title]="'bible.nextMatch' | translate"
           ></button>
         </div>
       }

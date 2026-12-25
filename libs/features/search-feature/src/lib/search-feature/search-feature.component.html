@@ -3,7 +3,7 @@
     <p-inputIcon styleClass="pi pi-times " class="search__input-clear-icon" (click)="searchControl.setValue('')" />
   }
 
-  <input pInputText placeholder="Поиск" class="search__input" [formControl]="searchControl"
+  <input pInputText [placeholder]="'search.title' | translate" class="search__input" [formControl]="searchControl"
          (keydown)="onKeydown($event)" (focus)="onFocusInput()" (mousedown)="$event.stopPropagation()" (click)="onClickInput($event)" />
 </p-iconField>
 
@@ -33,7 +33,7 @@
         @if (activeTab.value === SearchTypeTabs.BIBLE) {
           <p-select [options]="(bibleTranslates$ | async) || []"
                       optionLabel="title"
-                      placeholder="Выберите перевод"
+                      [placeholder]="'bible.selectTranslate' | translate"
                       [(ngModel)]="selectedTranslate"
                       (ngModelChange)="onTranslateSelect($event)"
                       (mousedown)="$event.stopPropagation()"
@@ -49,7 +49,7 @@
         @if(activeTab.value === SearchTypeTabs.SONGS) {
           <p-select [options]="(songBooks$ | async) || []"
                       optionLabel="title"
-                      placeholder="Выберите сборник"
+                      [placeholder]="'search.selectBook' | translate"
                       [(ngModel)]="selectedSongBook"
                       (ngModelChange)="onSongBookSelect($event)"
                       (mousedown)="$event.stopPropagation()"
@@ -72,7 +72,7 @@
         <lyri-song-search-result (onSelectSong)="searchOverlay.hide()" />
       }
       @if (activeTab.value === SearchTypeTabs.PROGRAMS) {
-        nothing...
+        {{ 'search.emptyResults' | translate }}
       }
     </div>
 

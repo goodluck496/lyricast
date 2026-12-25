@@ -2,7 +2,7 @@
   <!-- Header Bar -->
   <header class="stage-header">
     <div class="stage-header__left">
-      <span class="stage-badge stage-badge--role">СУФЛЕР (STAGE)</span>
+      <span class="stage-badge stage-badge--role">{{ 'common.casting.stageBadge' | translate }}</span>
       @if (headerTitle()) {
         <span class="stage-badge stage-badge--title">{{ headerTitle() }}</span>
       }
@@ -23,21 +23,21 @@
   <main class="stage-body">
     <!-- Current Slide Section (65% height, large bold text) -->
     <section class="stage-section stage-section--current">
-      <div class="stage-label">ТЕКУЩИЙ СЛАЙД</div>
+      <div class="stage-label">{{ 'common.casting.currentSlideUpper' | translate }}</div>
       <div class="stage-content stage-content--current">
         @if (currentText().length > 0) {
           @for (line of currentText(); track $index) {
             <p class="stage-line stage-line--current">{{ line }}</p>
           }
         } @else {
-          <div class="stage-idle">Ожидание контента...</div>
+          <div class="stage-idle">{{ 'common.casting.waitingContent' | translate }}</div>
         }
       </div>
     </section>
 
     <!-- Next Slide Section (35% height, muted preview text) -->
     <section class="stage-section stage-section--next">
-      <div class="stage-label stage-label--next">СЛЕДУЮЩИЙ:</div>
+      <div class="stage-label stage-label--next">{{ 'common.casting.nextUpper' | translate }}</div>
       <div class="stage-content stage-content--next">
         @if (nextText().length > 0) {
           @for (line of nextText(); track $index) {

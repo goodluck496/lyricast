@@ -11,8 +11,10 @@ import { CommonModule } from '@angular/common';
 import { PageContainerComponent } from '@lyri-cast/ui-lib';
 import {
   FreeSlidePages,
+  I18nService,
   PAGE_CONTAINER_TEMPLATES,
   Pages,
+  TranslatePipe,
 } from '@lyri-cast/common-browser';
 import { ConfirmationService, PrimeTemplate } from 'primeng/api';
 import { CardModule } from 'primeng/card';
@@ -71,6 +73,7 @@ export type PresentationWithPreview = Presentation & {
     ProgressBarModule,
     ConfirmPopupModule,
     PptxProgressDialogComponent,
+    TranslatePipe,
   ],
   providers: [ConfirmationService],
   templateUrl: './free-slide-main.component.html',
@@ -91,30 +94,33 @@ export class FreeSlideMainComponent implements OnInit {
   private readonly assetsApi = inject(AssetsApiService);
   private readonly pptxFacade = inject(PptxFacadeService);
   private readonly confirmationService = inject(ConfirmationService);
+  private readonly i18n = inject(I18nService);
 
   presentations$ = new BehaviorSubject<PresentationWithPreview[]>([]);
 
   showCreateFromSong = signal(false);
   importProgress = signal<PptxProgressState | null>(null);
 
-  newPresentationOptions = [
-    {
-      label: 'Создать из песни',
-      icon: 'pi pi-music',
-      command: () => this.onOpenCreateFromSong(),
-    },
-    {
-      label: 'Импорт PPTX',
-      icon: 'pi pi-file-import',
-      command: () => {
-        // Find the hidden input and click it
-        const input = document.getElementById(
-          'pptx-import-input'
-        ) as HTMLInputElement;
-        if (input) input.click();
+  get newPresentationOptions() {
+    return [
+      {
+        label: this.i18n.t('freeSlides.createFromSong'),
+        icon: 'pi pi-music',
+        command: () => this.onOpenCreateFromSong(),
       },
-    },
-  ];
+      {
+        label: this.i18n.t('freeSlides.importPptx'),
+        icon: 'pi pi-file-import',
+        command: () => {
+          // Find the hidden input and click it
+          const input = document.getElementById(
+            'pptx-import-input'
+          ) as HTMLInputElement;
+          if (input) input.click();
+        },
+      },
+    ];
+  }
 
   onImportPptxFile(event: Event) {
     const input = event.target as HTMLInputElement;
@@ -135,17 +141,21 @@ export class FreeSlideMainComponent implements OnInit {
   }
 
   private async importPptxFile(file: File, filename: string): Promise<void> {
+    const stepRead = this.i18n.t('freeSlides.pptx.stepRead');
+    const stepProcess = this.i18n.t('freeSlides.pptx.stepProcess');
+    const stepCreate = this.i18n.t('freeSlides.pptx.stepCreate');
+
     this.setImportProgress({
       busy: true,
       fileName: file.name,
       percent: 5,
       totalSlides: 0,
       processedSlides: 0,
-      message: 'Отправка PPTX в импорт...',
+      message: this.i18n.t('freeSlides.pptx.sendingImport'),
       steps: [
-        { label: 'Чтение PPTX', status: 'active' },
-        { label: 'Обработка слайдов', status: 'pending' },
-        { label: 'Создание презентации', status: 'pending' },
+        { label: stepRead, status: 'active' },
+        { label: stepProcess, status: 'pending' },
+        { label: stepCreate, status: 'pending' },
       ],
     });
 
@@ -154,11 +164,13 @@ export class FreeSlideMainComponent implements OnInit {
       this.setImportProgress({
         percent: 20,
         totalSlides: states.length,
-        message: `PPTX прочитан, найдено слайдов: ${states.length}`,
+        message: this.i18n.t('freeSlides.pptx.readFoundSlides', {
+          count: states.length,
+        }),
         steps: [
-          { label: 'Чтение PPTX', status: 'done' },
-          { label: 'Обработка слайдов', status: 'active' },
-          { label: 'Создание презентации', status: 'pending' },
+          { label: stepRead, status: 'done' },
+          { label: stepProcess, status: 'active' },
+          { label: stepCreate, status: 'pending' },
         ],
       });
 
@@ -167,12 +179,15 @@ export class FreeSlideMainComponent implements OnInit {
         this.setImportProgress({
           processedSlides: index,
           percent: this.slideImportPercent(index, states.length),
-          message: `Импорт слайда ${index + 1} из ${states.length}`,
+          message: this.i18n.t('freeSlides.pptx.importingSlide', {
+            current: index + 1,
+            total: states.length,
+          }),
         });
 
         const state = await this.persistImportedImageAssets(states[index]);
         newSlides.push({
-          name: `Слайд ${index + 1}`,
+          name: this.i18n.t('assets.slideNumber', { number: index + 1 }),
           content: JSON.stringify(state),
           index,
           id: '',
@@ -189,11 +204,11 @@ export class FreeSlideMainComponent implements OnInit {
 
       this.setImportProgress({
         percent: 92,
-        message: 'Создание презентации...',
+        message: this.i18n.t('freeSlides.pptx.creatingPresentation'),
         steps: [
-          { label: 'Чтение PPTX', status: 'done' },
-          { label: 'Обработка слайдов', status: 'done' },
-          { label: 'Создание презентации', status: 'active' },
+          { label: stepRead, status: 'done' },
+          { label: stepProcess, status: 'done' },
+          { label: stepCreate, status: 'active' },
         ],
       });
 
@@ -207,11 +222,11 @@ export class FreeSlideMainComponent implements OnInit {
       this.setImportProgress({
         busy: false,
         percent: 100,
-        message: 'Импорт завершён',
+        message: this.i18n.t('freeSlides.pptx.importDone'),
         steps: [
-          { label: 'Чтение PPTX', status: 'done' },
-          { label: 'Обработка слайдов', status: 'done' },
-          { label: 'Создание презентации', status: 'done' },
+          { label: stepRead, status: 'done' },
+          { label: stepProcess, status: 'done' },
+          { label: stepCreate, status: 'done' },
         ],
       });
 
@@ -227,7 +242,7 @@ export class FreeSlideMainComponent implements OnInit {
       this.setImportProgress({
         busy: false,
         percent: 100,
-        message: 'Импорт завершился с ошибкой',
+        message: this.i18n.t('freeSlides.pptx.importError'),
         steps: (this.importProgress()?.steps ?? []).map((step) =>
           step.status === 'active' ? { ...step, status: 'error' } : step
         ),
@@ -361,7 +376,7 @@ export class FreeSlideMainComponent implements OnInit {
   onCreateNew() {
     this.api
       .create({
-        title: 'Новая презентация',
+        title: this.i18n.t('freeSlides.newPresentation'),
         slides: [],
       })
       .subscribe((data) => {
@@ -405,10 +420,10 @@ export class FreeSlideMainComponent implements OnInit {
 
     this.confirmationService.confirm({
       target: (event.currentTarget || event.target) as EventTarget,
-      message: 'Вы уверены, что хотите удалить эту презентацию?',
+      message: this.i18n.t('freeSlides.confirmDeletePresentation'),
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Да',
-      rejectLabel: 'Нет',
+      acceptLabel: this.i18n.t('common.yes'),
+      rejectLabel: this.i18n.t('common.no'),
       acceptButtonStyleClass: 'p-button-danger p-button-sm',
       rejectButtonStyleClass: 'p-button-text p-button-sm',
       accept: () => {

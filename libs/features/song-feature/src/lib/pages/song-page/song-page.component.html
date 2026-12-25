@@ -8,7 +8,7 @@
           <label for="chorusAfterCouplet">Повторять<br>припев</label>-->
 <!--      <p-checkbox id="chorusAfterCouplet" inputId="chorusAfterCouplet" [binary]="true"-->
 <!--                  [(ngModel)]="chorusAfterCouplet"></p-checkbox>-->
-      <label for="lyric-count">Разделить <br>на блоки:</label>
+      <label for="lyric-count">{{ 'songs.splitIntoBlocksLine1' | translate }} <br>{{ 'songs.splitIntoBlocksLine2' | translate }}</label>
       <p-select id="lyric-count" inputId="lyric-count" tourAnchor="songs:lyric-count" [ngModel]="splitCount()"
                   (onChange)="onSelectSplitValue($event.value)"
                   [options]="SplitPartsCountOptions"></p-select>
@@ -66,7 +66,7 @@
                 <div class="list-item__title">
                   <span class="list-item__title-content" [innerHTML]="data.title | highliter: search"></span>
                   @if (overriddenSongNumbers().has(data.baseEntity.number)) {
-                    <span class="list-item__override-badge" pTooltip="Изменена локально" tooltipPosition="top">
+                    <span class="list-item__override-badge" [pTooltip]="'songs.modifiedLocally' | translate" tooltipPosition="top">
                       <i class="pi pi-pencil"></i>
                     </span>
                   }
@@ -92,10 +92,10 @@
             <div class="song-override-banner">
               <div class="song-override-banner__info">
                 <i class="pi pi-pencil song-override-banner__icon"></i>
-                <span class="song-override-banner__badge">Изменена локально</span>
+                <span class="song-override-banner__badge">{{ 'songs.modifiedLocally' | translate }}</span>
               </div>
               <p-button
-                label="Сбросить к оригиналу из справочника"
+                [label]="'songs.resetToOriginal' | translate"
                 icon="pi pi-refresh"
                 [text]="true"
                 severity="warn"

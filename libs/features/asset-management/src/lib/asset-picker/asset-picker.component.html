@@ -1,8 +1,8 @@
 <div class="asset-picker">
   <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)">
     <p-tablist>
-      <p-tab value="0">Все ассеты</p-tab>
-      <p-tab value="1">Загрузить</p-tab>
+      <p-tab value="0">{{ 'assets.allAssets' | translate }}</p-tab>
+      <p-tab value="1">{{ 'assets.uploadTab' | translate }}</p-tab>
     </p-tablist>
     
     <p-tabpanels>
@@ -10,12 +10,12 @@
         @if (loading()) {
           <div class="loading-state">
             <i class="pi pi-spin pi-spinner" style="font-size: 2rem"></i>
-            <span>Загрузка ассетов...</span>
+            <span>{{ 'assets.loadingAssets' | translate }}</span>
           </div>
         } @else if (assets().length === 0) {
           <div class="empty-state">
             <i class="pi pi-images empty-icon"></i>
-            <span>Нет доступных изображений</span>
+            <span>{{ 'assets.noImages' | translate }}</span>
           </div>
         } @else {
           <div class="image-grid" [style.grid-template-columns]="'repeat(' + gridCols + ', 1fr)'">
@@ -42,20 +42,20 @@
           [customUpload]="true"
           [auto]="true"
           (uploadHandler)="onUpload($event)"
-          chooseLabel="Выбрать"
-          uploadLabel="Загрузить"
-          cancelLabel="Отмена"
+          [chooseLabel]="'common.select' | translate"
+          [uploadLabel]="'common.upload' | translate"
+          [cancelLabel]="'common.cancel' | translate"
         >
           <ng-template pTemplate="content">
             @if (!loading()) {
               <div class="upload-placeholder">
                 <i class="pi pi-cloud-upload"></i>
-                <p>Перетащите файлы сюда или нажмите "Выбрать"</p>
+                <p>{{ 'assets.dragOrChoose' | translate }}</p>
               </div>
             } @else {
               <div class="loading-state">
                 <i class="pi pi-spin pi-spinner" style="font-size: 2rem"></i>
-                <span>Загрузка файлов...</span>
+                <span>{{ 'assets.uploadingFiles' | translate }}</span>
               </div>
             }
           </ng-template>

@@ -10,7 +10,7 @@
       >
         <span class="live-dot" [class.live-dot--active]="isLive$ | async"></span>
         <i class="pi pi-desktop"></i>
-        <span>Зал (Основной)</span>
+        <span>{{ 'common.casting.hallMain' | translate }}</span>
       </button>
       <button
         type="button"
@@ -20,14 +20,14 @@
       >
         <span class="live-dot" [class.live-dot--active]="isLive$ | async"></span>
         <i class="pi pi-book"></i>
-        <span>2-й перевод</span>
+        <span>{{ 'bible.secondaryTab' | translate }}</span>
       </button>
     </div>
     @if (hasObsChannel$ | async) {
       <div
         class="sidebar-obs-chip"
         [class.sidebar-obs-chip--live]="isLive$ | async"
-        title="OBS Browser Source активен"
+        [title]="'common.casting.obsActive' | translate"
       >
         <span class="live-dot" [class.live-dot--active]="isLive$ | async"></span>
         <span>OBS</span>
@@ -37,7 +37,7 @@
       <div
         class="sidebar-obs-chip sidebar-ndi-chip"
         [class.sidebar-ndi-chip--live]="isLive$ | async"
-        title="NDI Network Broadcast активен"
+        [title]="'common.casting.ndiActive' | translate"
       >
         <span class="live-dot" [class.live-dot--active]="isLive$ | async"></span>
         <span>NDI</span>
@@ -54,7 +54,7 @@
       [class.sidebar-freeze-btn--active]="castingIsFrozen$ | async"
       [disabled]="(openedCastingWindow$ | async) === false"
       (click)="onToggleFreeze()"
-      [pTooltip]="(castingIsFrozen$ | async) ? 'Экран заморожен (Freeze). Нажмите, чтобы разморозить' : 'Заморозить экран (Freeze): удерживает текущий слайд для зала, пока вы переключаете главы или стихи'"
+      [pTooltip]="(castingIsFrozen$ | async) ? ('common.casting.freezeActive' | translate) : ('common.casting.freezeBibleHint' | translate)"
       tooltipPosition="top"
     >
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -83,7 +83,7 @@
     <div class="sidebar-action-row">
       @if (castingIsPaused$ | async) {
         <p-splitbutton
-          label="Транслировать"
+          [label]="'common.casting.start' | translate"
           icon="pi pi-play"
           (onClick)="onStartCasting()"
           [disabled]="isOpeningWindow | async"
@@ -94,7 +94,7 @@
         ></p-splitbutton>
       } @else {
         <p-splitbutton
-          label="Остановить"
+          [label]="'common.casting.stop' | translate"
           icon="pi pi-stop"
           (onClick)="onPauseCasting()"
           [disabled]="isOpeningWindow | async"
@@ -112,7 +112,7 @@
         [class.sidebar-blackout-btn--active]="isBlackoutAll"
         [disabled]="(openedCastingWindow$ | async) === false"
         (click)="onBlackoutAllToggle(!isBlackoutAll)"
-        [title]="isBlackoutAll ? 'Все экраны затемнены (клик для включения)' : 'Затемнить все экраны (Blackout All)'"
+        [title]="isBlackoutAll ? ('common.casting.blackoutActive' | translate) : ('common.casting.blackoutInactive' | translate)"
       >
         <i [class]="isBlackoutAll ? 'pi pi-eye' : 'pi pi-eye-slash'"></i>
       </button>
@@ -126,7 +126,7 @@
     <div navigator-secondary class="bible-sidebar__secondary-tab-panel">
       @if (secondarySettings$ | async; as secondarySettings) {
         <div class="secondary-toggle-row">
-          <span class="secondary-toggle-label">Включить 2-й перевод</span>
+          <span class="secondary-toggle-label">{{ 'bible.enableSecondary' | translate }}</span>
           <p-toggleswitch
             [ngModel]="secondarySettings.enabled"
             (ngModelChange)="onSecondaryEnabledChange($event)"
@@ -136,7 +136,7 @@
         @if (secondarySettings.enabled) {
           <div class="secondary-controls-group">
             <div class="secondary-panel-field">
-              <label class="field-label">Куда выводить:</label>
+              <label class="field-label">{{ 'bible.secondaryDestination' | translate }}</label>
               <div class="sidebar-destination-switch">
                 <button
                   type="button"
@@ -145,7 +145,7 @@
                   (click)="onSecondaryDestinationChange('split')"
                 >
                   <i class="pi pi-table"></i>
-                  <span>Сплит на этом экране</span>
+                  <span>{{ 'bible.secondarySplit' | translate }}</span>
                 </button>
                 <button
                   type="button"
@@ -154,20 +154,20 @@
                   (click)="onSecondaryDestinationChange('dedicated')"
                 >
                   <i class="pi pi-desktop"></i>
-                  <span>Отдельный монитор</span>
+                  <span>{{ 'bible.secondaryDedicated' | translate }}</span>
                 </button>
               </div>
             </div>
 
             <div class="secondary-panel-field">
-              <label class="field-label">Перевод Библии:</label>
+              <label class="field-label">{{ 'bible.secondaryTranslate' | translate }}</label>
               <p-select
                 [ngModel]="secondarySettings.translate"
                 (ngModelChange)="onSecondaryTranslateChange($event)"
                 [options]="(secondaryTranslateOptions$ | async) || []"
                 optionLabel="label"
                 optionValue="value"
-                placeholder="Выберите перевод"
+                [placeholder]="'bible.selectTranslate' | translate"
                 appendTo="body"
                 styleClass="w-full p-select-sm"
               ></p-select>
@@ -175,11 +175,11 @@
 
             <div class="secondary-panel-field">
               <div class="flex justify-between text-xs mb-1">
-                <span class="field-label">Непрозрачность 2-го перевода:</span>
+                <span class="field-label">{{ 'bible.secondaryOpacity' | translate }}</span>
                 <span>{{ secondarySettings.opacityPercent ?? 100 }}%</span>
               </div>
               <mat-slider class="control-sidebar__secondary-slider" [min]="0" [max]="100" [step]="5">
-                <input matSliderThumb aria-label="Непрозрачность второго перевода"
+                <input matSliderThumb [attr.aria-label]="'bible.secondaryOpacityAria' | translate"
                   [value]="secondarySettings.opacityPercent ?? 100"
                   (valueChange)="onSecondaryOpacityChange($event)" />
               </mat-slider>
@@ -188,11 +188,11 @@
             @if (secondarySettings.destination === 'dedicated') {
               <div class="sidebar-dedicated-hint">
                 <i class="pi pi-check-circle"></i>
-                <span>Транслируется во весь экран на отдельный монитор без деления и сжатия основного стиха.</span>
+                <span>{{ 'bible.secondaryDedicatedHint' | translate }}</span>
               </div>
             } @else {
               <div class="secondary-panel-field">
-                <label class="field-label">Расположение сплита:</label>
+                <label class="field-label">{{ 'bible.secondaryLayout' | translate }}</label>
                 <p-select
                   [ngModel]="secondarySettings.layout"
                   (ngModelChange)="onSecondaryLayoutChange($event)"
@@ -206,7 +206,7 @@
 
               <div class="secondary-panel-field">
                 <div class="flex justify-between text-xs mb-1">
-                  <span class="field-label">Размер сплита:</span>
+                  <span class="field-label">{{ 'bible.secondarySize' | translate }}</span>
                   <span class="font-bold text-emerald-400">{{ secondarySettings.sizePercent }}%</span>
                 </div>
                 <mat-slider

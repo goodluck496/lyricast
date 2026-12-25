@@ -2,7 +2,7 @@
   <p-accordion-panel value="songs">
     <p-accordion-header>
       <div class="song-dicts__accordion-header">
-        <span>{{ title }}</span>
+        <span>{{ title || ('dictionaries.songsTitle' | translate) }}</span>
         <div class="song-dicts__accordion-actions">
           <button
             pButton
@@ -17,7 +17,7 @@
               ></p-progress-spinner>
             } @else {
               <span pButtonIcon class="pi pi-refresh"></span>
-              <span pButtonLabel>Обновить</span>
+              <span pButtonLabel>{{ 'common.refresh' | translate }}</span>
             }
           </button>
 
@@ -28,7 +28,7 @@
             [disabled]="songDictionariesLoading || songDictionariesClearBusy"
             (click)="onClearSongDictionaries($event)"
           >
-            <span pButtonLabel>Очистить</span>
+            <span pButtonLabel>{{ 'common.clear' | translate }}</span>
           </button>
         </div>
       </div>

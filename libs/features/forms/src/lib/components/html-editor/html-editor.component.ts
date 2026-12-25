@@ -18,6 +18,7 @@ import {
   takeUntilDestroyed,
 } from '@angular/core/rxjs-interop';
 import { TooltipModule } from 'primeng/tooltip';
+import { I18nService } from '@lyri-cast/common-browser';
 import { BehaviorSubject, fromEvent } from 'rxjs';
 
 export type LyriHtmlEditorResult = {
@@ -77,6 +78,7 @@ export class HtmlEditorComponent
 {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nService);
 
   html = input('');
   inlineMode = input(false);
@@ -96,18 +98,20 @@ export class HtmlEditorComponent
 
   model = '';
   isReady$ = new BehaviorSubject(false);
-  toolbarActions: ToolbarItem[] = [
-    { action: 'bold', label: 'B', title: 'Жирный' },
-    { action: 'italic', label: 'I', title: 'Курсив' },
-    { action: 'underline', label: 'U', title: 'Подчеркнутый' },
-    { action: 'strikeThrough', label: 'S', title: 'Зачеркнутый' },
-    { action: 'insertUnorderedList', label: 'UL', title: 'Маркированный список' },
-    { action: 'insertOrderedList', label: '1.', title: 'Нумерованный список' },
-    { action: 'justifyLeft', label: 'L', title: 'По левому краю' },
-    { action: 'justifyCenter', label: 'C', title: 'По центру' },
-    { action: 'justifyRight', label: 'R', title: 'По правому краю' },
-    { action: 'removeFormat', label: 'Tx', title: 'Очистить форматирование' },
-  ];
+  get toolbarActions(): ToolbarItem[] {
+    return [
+      { action: 'bold', label: 'B', title: this.i18n.t('htmlEditor.bold') },
+      { action: 'italic', label: 'I', title: this.i18n.t('htmlEditor.italic') },
+      { action: 'underline', label: 'U', title: this.i18n.t('htmlEditor.underline') },
+      { action: 'strikeThrough', label: 'S', title: this.i18n.t('htmlEditor.strikeThrough') },
+      { action: 'insertUnorderedList', label: 'UL', title: this.i18n.t('htmlEditor.unorderedList') },
+      { action: 'insertOrderedList', label: '1.', title: this.i18n.t('htmlEditor.orderedList') },
+      { action: 'justifyLeft', label: 'L', title: this.i18n.t('htmlEditor.alignLeft') },
+      { action: 'justifyCenter', label: 'C', title: this.i18n.t('htmlEditor.alignCenter') },
+      { action: 'justifyRight', label: 'R', title: this.i18n.t('htmlEditor.alignRight') },
+      { action: 'removeFormat', label: 'Tx', title: this.i18n.t('htmlEditor.clearFormat') },
+    ];
+  }
 
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};

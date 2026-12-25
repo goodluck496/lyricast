@@ -7,6 +7,7 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { ButtonDirective } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
 import { ConfirmationService } from 'primeng/api';
+import { I18nService, TranslatePipe } from '@lyri-cast/common-browser';
 import { QuizGameService } from '../../services/quiz-game.service';
 
 @Component({
@@ -20,6 +21,7 @@ import { QuizGameService } from '../../services/quiz-game.service';
     InputNumberModule,
     ButtonDirective,
     TooltipModule,
+    TranslatePipe,
   ],
   templateUrl: './quiz-teams-panel.component.html',
   styleUrl: './quiz-teams-panel.component.scss',
@@ -28,6 +30,7 @@ import { QuizGameService } from '../../services/quiz-game.service';
 export class QuizTeamsPanelComponent {
   private readonly game = inject(QuizGameService);
   private readonly confirmationService = inject(ConfirmationService);
+  private readonly i18n = inject(I18nService);
 
   newTeamName = '';
   newMemberNameByTeamId = new Map<string, string>();
@@ -38,7 +41,9 @@ export class QuizTeamsPanelComponent {
   }
 
   addTeam(): void {
-    const name = this.newTeamName?.trim() || `Команда ${this.teams.length + 1}`;
+    const name =
+      this.newTeamName?.trim() ||
+      this.i18n.t('quiz.teamDefaultName', { index: this.teams.length + 1 });
     this.game.addTeam(name);
     this.newTeamName = '';
   }
@@ -52,8 +57,10 @@ export class QuizTeamsPanelComponent {
   confirmRemoveTeam(event: Event, teamId: string): void {
     this.confirmationService.confirm({
       target: event.currentTarget as HTMLElement,
-      message: 'Удалить команду? Это действие нельзя отменить.',
+      message: this.i18n.t('quiz.confirmDeleteTeam'),
       icon: 'pi pi-exclamation-triangle',
+      acceptLabel: this.i18n.t('common.delete'),
+      rejectLabel: this.i18n.t('common.cancel'),
       acceptButtonStyleClass: 'p-button-danger p-button-sm',
       rejectButtonStyleClass: 'p-button-text p-button-sm',
       accept: () => this.removeTeam(teamId),
@@ -106,7 +113,7 @@ export class QuizTeamsPanelComponent {
 
     this.game.addManualHistoryEntry(teamId, {
       kind,
-      topicTitle: 'Ручная корректировка',
+      topicTitle: this.i18n.t('quiz.manualAdjustment'),
       questionText: '',
       points: signedDelta,
     });

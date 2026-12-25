@@ -32,7 +32,7 @@
                       </div>
                     }
                   } @else {
-                    <lyri-empty-state>Здесь пока пусто</lyri-empty-state>
+                    <lyri-empty-state>{{ 'common.emptyHere' | translate }}</lyri-empty-state>
                   }
                 </div>
               </p-accordion-content>
@@ -41,11 +41,11 @@
         </p-accordion>
       </div>
     } @else {
-      <lyri-empty-state>Здесь пока пусто</lyri-empty-state>
+      <lyri-empty-state>{{ 'common.emptyHere' | translate }}</lyri-empty-state>
     }
 
   } @else {
-    <lyri-empty-state>Здесь пока пусто</lyri-empty-state>
+    <lyri-empty-state>{{ 'common.emptyHere' | translate }}</lyri-empty-state>
   }
 
 </ng-scrollbar>

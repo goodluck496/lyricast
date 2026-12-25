@@ -9,7 +9,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { Ng2FittextModule } from 'ng2-fittext';
-import { BridgeService } from '@lyri-cast/common-browser';
+import { BridgeService, TranslatePipe } from '@lyri-cast/common-browser';
 import { QuizStatsTableComponent } from '../../components/quiz-stats-table/quiz-stats-table.component';
 import { QuizState } from '../../quiz.types';
 import { QuizStateService } from '../../services';
@@ -17,7 +17,7 @@ import { QuizStateService } from '../../services';
 @Component({
   selector: 'lyri-quiz-casting',
   standalone: true,
-  imports: [CommonModule, Ng2FittextModule, QuizStatsTableComponent],
+  imports: [CommonModule, Ng2FittextModule, QuizStatsTableComponent, TranslatePipe],
   templateUrl: './quiz-casting.component.html',
   styleUrl: './quiz-casting.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

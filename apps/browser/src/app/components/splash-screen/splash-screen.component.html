@@ -1,5 +1,5 @@
 <lyri-monthly-background />
-<div class="splash-container" role="status" aria-label="Загрузка LyriCast"
+<div class="splash-container" role="status" [attr.aria-label]="'startup.splashAria' | translate"
      [attr.data-effect]="appearance.current.effect" [style.--season-accent]="appearance.current.accent">
   <div class="splash-logo">
     <img src="assets/seasonal/lyrilogo-refined.png" alt="LyriCast" width="184" height="184">
@@ -13,9 +13,9 @@
   <div class="splash-status">
     @if (startup.error(); as error) {
       <p role="alert">{{ error }}</p>
-      <button pButton type="button" label="Повторить запуск" (click)="startup.retry()"></button>
+      <button pButton type="button" [label]="'startup.retryLaunch' | translate" (click)="startup.retry()"></button>
     } @else {
-      <p>Загрузка справочников и подготовка интерфейса…</p>
+      <p>{{ 'startup.loadingDictionaries' | translate }}</p>
     }
   </div>
 </div>

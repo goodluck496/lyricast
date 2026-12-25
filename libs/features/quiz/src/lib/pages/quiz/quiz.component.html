@@ -45,9 +45,9 @@
                   <th
                     class="quiz-bottom-table__th quiz-bottom-table__th--topic"
                   >
-                    Тема вопросов
+                    {{ 'quiz.topicHeader' | translate }}
                   </th>
-                  <th class="quiz-bottom-table__th" colspan="5">Баллы</th>
+                  <th class="quiz-bottom-table__th" colspan="5">{{ 'quiz.pointsHeader' | translate }}</th>
                 </tr>
                 <tr class="quiz-bottom-table__subheader">
                   <th></th>
@@ -89,12 +89,12 @@
                       <i
                         *ngIf="(q.type || 'normal') === 'bonus'"
                         class="pi pi-star quiz-bottom-table__icon quiz-bottom-table__icon--bonus"
-                        pTooltip="Бонусный вопрос"
+                        [pTooltip]="'quiz.bonusQuestion' | translate"
                       ></i>
                       <i
                         *ngIf="(q.type || 'normal') === 'penalty'"
                         class="pi pi-minus-circle quiz-bottom-table__icon quiz-bottom-table__icon--penalty"
-                        pTooltip="Штрафной вопрос"
+                        [pTooltip]="'quiz.penaltyQuestion' | translate"
                       ></i>
                     </ng-container>
                   </td>
@@ -109,7 +109,7 @@
         <div class="quiz-empty quiz-empty--page">
           <div>
             <div>
-              Выберите викторину
+              {{ 'quiz.selectQuiz' | translate }}
             </div>
             <div class="quiz-empty__selector">
               <lyri-quiz-page-sidebar [selectOnly]="true"></lyri-quiz-page-sidebar>

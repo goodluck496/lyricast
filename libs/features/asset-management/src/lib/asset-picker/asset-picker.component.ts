@@ -15,6 +15,7 @@ import { FileUploadHandlerEvent, FileUploadModule } from 'primeng/fileupload';
 import { AssetsApiService } from '@lyri-cast/shared-browser/data-access/assets';
 import { AssetDto } from '@lyri-cast/entities';
 import { MessageService } from 'primeng/api';
+import { I18nService, TranslatePipe } from '@lyri-cast/common-browser';
 import { forkJoin } from 'rxjs';
 
 @Component({
@@ -25,6 +26,7 @@ import { forkJoin } from 'rxjs';
     ButtonModule,
     TabsModule,
     FileUploadModule,
+    TranslatePipe,
   ],
   providers: [MessageService],
   templateUrl: './asset-picker.component.html',
@@ -37,6 +39,7 @@ export class AssetPickerComponent implements OnInit {
 
   private readonly assetsApiService = inject(AssetsApiService);
   private readonly messageService = inject(MessageService);
+  private readonly i18n = inject(I18nService);
 
   assets = signal<AssetDto[]>([]);
   loading = signal(false);
@@ -65,8 +68,8 @@ export class AssetPickerComponent implements OnInit {
         this.loading.set(false);
         this.messageService.add({
           severity: 'error',
-          summary: 'Ошибка загрузки',
-          detail: 'Не удалось загрузить ассеты.',
+          summary: this.i18n.t('assets.loadErrorSummary'),
+          detail: this.i18n.t('assets.loadErrorDetail'),
           life: 5000,
         });
       },
@@ -107,8 +110,8 @@ export class AssetPickerComponent implements OnInit {
           uploadedImageAssets[uploadedImageAssets.length - 1] ?? null;
         this.messageService.add({
           severity: 'success',
-          summary: 'Успешно',
-          detail: `Загружено файлов: ${files.length}.`,
+          summary: this.i18n.t('common.success'),
+          detail: this.i18n.t('assets.uploadedDetail', { count: files.length }),
           life: 3000,
         });
         this.activeTab.set('0');
@@ -118,8 +121,8 @@ export class AssetPickerComponent implements OnInit {
         this.loading.set(false);
         this.messageService.add({
           severity: 'error',
-          summary: 'Ошибка',
-          detail: 'Не удалось загрузить файлы.',
+          summary: this.i18n.t('common.error'),
+          detail: this.i18n.t('assets.uploadErrorDetail'),
           life: 5000,
         });
       }

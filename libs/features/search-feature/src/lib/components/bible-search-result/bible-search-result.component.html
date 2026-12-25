@@ -63,7 +63,7 @@
       </p-tabpanels>
     </p-tabs>
   } @else {
-    Ничего не нет
+    {{ 'search.emptyResults' | translate }}
   }
 }
 @if (isLoading()) {

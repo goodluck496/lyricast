@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { TranslatePipe } from '@lyri-cast/common-browser';
 import { AuthOverlayService } from './auth-overlay.service';
 
 @Component({
   selector: 'app-auth-overlay',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslatePipe],
   templateUrl: './auth-overlay.component.html',
   styleUrl: './auth-overlay.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

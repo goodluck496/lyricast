@@ -1,15 +1,15 @@
 <div class="quiz-panel quiz-panel--teams">
-  <h3>Команды</h3>
+  <h3>{{ 'quiz.teams' | translate }}</h3>
 
   <div class="quiz-teams__new">
     <input
       pInputText
       type="text"
       [(ngModel)]="newTeamName"
-      placeholder="Название новой команды"
+      [placeholder]="'quiz.newTeamPlaceholder' | translate"
     />
     <button pButton type="button" (click)="addTeam()">
-      Добавить команду
+      {{ 'quiz.addTeam' | translate }}
     </button>
   </div>
 
@@ -30,7 +30,7 @@
               type="button"
               class="quiz-team__remove"
               severity="danger"
-              pTooltip="Удалить команду"
+              [pTooltip]="'quiz.deleteTeam' | translate"
               (click)="confirmRemoveTeam($event, team.id)"
             >
               <span pButtonIcon class="pi pi-trash"></span>
@@ -54,7 +54,7 @@
                           type="button"
                           class="quiz-team__member-remove"
                           severity="danger"
-                          pTooltip="Удалить участника"
+                          [pTooltip]="'quiz.deleteMember' | translate"
                           (click)="removeMember(team.id, member.id)"
                         >
                           <span pButtonIcon class="pi pi-trash"></span>
@@ -63,7 +63,7 @@
                     }
                   </ul>
                 } @else {
-                  <div class="quiz-empty">Нет участников</div>
+                  <div class="quiz-empty">{{ 'quiz.noMembers' | translate }}</div>
                 }
               </div>
 
@@ -75,14 +75,14 @@
                   (ngModelChange)="
                     newMemberNameByTeamId.set(team.id, $event)
                   "
-                  placeholder="Имя участника"
+                  [placeholder]="'quiz.memberNamePlaceholder' | translate"
                 />
                 <button
                   pButton
                   type="button"
                   (click)="addMember(team.id)"
                 >
-                  Добавить участника
+                  {{ 'quiz.addMember' | translate }}
                 </button>
               </div>
             </div>
@@ -94,7 +94,7 @@
                   (ngModelChange)="
                     manualDeltaByTeamId.set(team.id, $event)
                   "
-                  placeholder="Δ баллов"
+                  [placeholder]="'quiz.pointsDeltaPlaceholder' | translate"
                   [min]="0"
                 ></p-inputNumber>
                 <button

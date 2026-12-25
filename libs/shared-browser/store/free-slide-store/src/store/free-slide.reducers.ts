@@ -39,12 +39,14 @@ export const FreeSlideReducers = createReducer<FreeSlideState>(
       ...state,
       freeSlideCastingStarted: true,
       freeSlideCastingProcess: data,
+      freeSlideNavigateState: null,
       freeSlideCastingPaused: false,
     } satisfies FreeSlideState;
   }),
   on(FreeSlideActions[FreeSlideActionsEnum.openCasting], (state, data) => ({
     ...state,
     freeSlideCastingProcess: data,
+    freeSlideNavigateState: null,
     freeSlideCastingPaused: false,
   })),
   on(FreeSlideActions[FreeSlideActionsEnum.pauseCasting], (state) => ({
@@ -61,6 +63,7 @@ export const FreeSlideReducers = createReducer<FreeSlideState>(
       ({
         ...state,
         freeSlideCastingProcess: null,
+        freeSlideNavigateState: null,
         freeSlideCastingPaused: true,
         freeSlideCastingStarted: false,
       } satisfies FreeSlideState)

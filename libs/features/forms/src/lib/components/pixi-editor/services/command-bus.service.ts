@@ -38,7 +38,7 @@ export type EditorCommand =
   | { t: 'ADD_IMAGE'; url?: string; assetId?: string; x?: number; y?: number; options?: { width?: number; height?: number; rotation?: number; alpha?: number; imageFit?: 'contain' | 'stretch' } }
   | { t: 'ADD_VIDEO'; url?: string; assetId?: string; x?: number; y?: number; options?: { width?: number; height?: number; rotation?: number; alpha?: number } }
   | { t: 'ADD_IFRAME'; url: string; x?: number; y?: number; options?: { width?: number; height?: number; rotation?: number; alpha?: number } }
-  | { t: 'ADD_SHAPE'; shape: ShapeType; x: number; y: number; options?: { width?: number; height?: number; rotation?: number; alpha?: number; fill?: number; stroke?: number; lineWidth?: number; bgAssetId?: string; } }
+  | { t: 'ADD_SHAPE'; shape: ShapeType; x: number; y: number; options?: { width?: number; height?: number; rotation?: number; alpha?: number; fill?: number; stroke?: number; lineWidth?: number; bgAssetId?: string; audioUrl?: string; audioAssetId?: string; } }
   | { t: 'ADD_BRUSH'; path: { x: number; y: number }[]; x?: number; y?: number; options?: { width?: number; height?: number; rotation?: number; alpha?: number; stroke?: number; strokeWidth?: number; bgAssetId?: string; } }
   | { t: 'START_BRUSH' }  // Начать рисование кистью
 

@@ -45,6 +45,8 @@ export type SerializedIframeNode = SerializedNodeBase & {
 export type SerializedShapeNode = SerializedNodeBase & {
   type: 'shape';
   shape: 'rect' | 'ellipse' | 'line';
+  audioUrl?: string;
+  audioAssetId?: string;
   fill: number;
   stroke: number;
   lineWidth: number;

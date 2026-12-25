@@ -140,7 +140,7 @@
 }
 
 .properties-sidenav {
-  width: 340px;
+  width: 250px;
   box-shadow: -10px 0 30px rgba(15, 23, 42, 0.06);
   border-left: 1px solid var(--p-content-border-color);
   display: flex;
@@ -369,4 +369,69 @@
 ::ng-deep body.color-picker-open {
   user-select: none;
   -webkit-user-select: none;
+}
+
+// Explicit layout: these dialogs also run without utility CSS in production.
+.media-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+
+  &__notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: var(--p-content-hover-background);
+    color: var(--p-text-muted-color);
+    line-height: 1.5;
+
+    > i { margin-top: 3px; color: var(--p-primary-color); }
+    > p { margin: 0; min-width: 0; }
+  }
+
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  &__label { font-weight: 600; }
+  &__hint { margin: 0; color: var(--p-text-muted-color); font-size: 13px; line-height: 1.5; }
+  &__url { width: 100%; min-width: 0; box-sizing: border-box; }
+  &__link-action { display: flex; justify-content: flex-end; margin-top: 2px; }
+
+  &__separator {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--p-text-muted-color);
+    font-size: 13px;
+    &::before, &::after { content: ''; height: 1px; flex: 1; background: var(--p-content-border-color); }
+  }
+
+  &__file-section {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px dashed var(--p-content-border-color);
+    border-radius: 10px;
+  }
+
+  &__file-icon { color: var(--p-primary-color); font-size: 22px; }
+  &__file-copy {
+    flex: 1 1 180px;
+    min-width: 0;
+    > h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+  }
+  &__file-input { display: none; }
+  &__error { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--p-red-400); overflow-wrap: anywhere; }
+  &__footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+  &__cancel { margin-left: auto; }
 }

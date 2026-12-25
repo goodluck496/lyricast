@@ -92,7 +92,7 @@
       </button>
     </div>
   </div>
-  <div class="page__content" [class.page__content--without-sidebar]="mainCompService.$disableSidebar()">
+  <div class="page__content" [style.--header-height]="mainCompService.hideMainHeader() ? '0px' : null" [class.page__content--without-sidebar]="mainCompService.$disableSidebar()">
     @if (!mainCompService.hideMainHeader()) {
       <div class="page__header">
         <div class="page__header-search">

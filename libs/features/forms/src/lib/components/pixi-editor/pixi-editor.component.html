@@ -290,7 +290,7 @@
             type="button"
             icon="pi pi-video"
             (click)="onVideoUrl()"
-            title="Видео"
+            title="Видео: YouTube, ссылка или локальный файл"
           ></button>
           <button
             pButton
@@ -299,6 +299,7 @@
             (click)="onIframeUrl()"
             title="Iframe"
           ></button>
+          <button pButton type="button" icon="pi pi-volume-up" (click)="openMediaDialog('audio')" title="Аудио для блока с фоном"></button>
           <p-divider></p-divider>
           <button
             pButton
@@ -454,3 +455,75 @@
     ></lyri-asset-picker>
   </p-dialog>
 }
+
+<p-dialog
+  [(visible)]="mediaDialogVisible"
+  [modal]="true"
+  [header]="mediaKind === 'video' ? 'Добавить видео' : 'Добавить аудио'"
+  [style]="{ width: '36rem', maxWidth: 'calc(100vw - 2rem)' }"
+  [contentStyle]="{ overflowX: 'hidden' }"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!localMedia.busy()"
+  [closeOnEscape]="!localMedia.busy()"
+>
+  <div class="media-dialog">
+    @if (mediaKind === 'audio') {
+      <div class="media-dialog__notice">
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        <p>Аудио добавится к выделенной фигуре. Если фигура не выбрана, создадим новый блок. Фон можно настроить в редакторе.</p>
+      </div>
+    }
+
+    <form class="media-dialog__section" (ngSubmit)="addMedia(mediaUrl)">
+      <label class="media-dialog__label" for="slide-media-url">Ссылка или путь к файлу</label>
+      <p class="media-dialog__hint" id="slide-media-url-hint">
+        {{ mediaKind === 'video' ? 'YouTube, прямая ссылка на видео или локальный файл.' : 'Прямая ссылка на аудио или локальный файл.' }}
+      </p>
+      <input
+        pInputText
+        id="slide-media-url"
+        name="mediaUrl"
+        class="media-dialog__url"
+        [(ngModel)]="mediaUrl"
+        [placeholder]="mediaKind === 'video' ? 'https://… или путь к видеофайлу' : 'https://… или путь к аудиофайлу'"
+        aria-describedby="slide-media-url-hint"
+        autocomplete="off"
+        [disabled]="localMedia.busy()"
+      />
+      <div class="media-dialog__link-action">
+        <p-button type="submit" label="Добавить по ссылке" icon="pi pi-arrow-right"
+          [disabled]="!mediaUrl.trim() || localMedia.busy()" [loading]="localMedia.busy()" />
+      </div>
+    </form>
+
+    <div class="media-dialog__separator"><span>или</span></div>
+
+    <section class="media-dialog__file-section" aria-labelledby="slide-media-file-title">
+      <div class="media-dialog__file-icon"><i class="pi pi-folder-open" aria-hidden="true"></i></div>
+      <div class="media-dialog__file-copy">
+        <h3 id="slide-media-file-title">Файл с компьютера</h3>
+        <p class="media-dialog__hint">Сохраним копию в материалах приложения.</p>
+      </div>
+      <input #mediaFile class="media-dialog__file-input" type="file" tabindex="-1"
+        [accept]="mediaKind === 'audio' ? 'audio/*' : 'video/*'"
+        [disabled]="localMedia.busy()" (change)="onMediaFile($event)" />
+      <p-button label="Выбрать файл" icon="pi pi-upload" severity="secondary"
+        [disabled]="localMedia.busy()" (onClick)="mediaFile.click()" />
+    </section>
+
+    @if (localMedia.error()) {
+      <p class="media-dialog__error" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i>{{ localMedia.error() }}</p>
+    }
+  </div>
+  <ng-template pTemplate="footer">
+    <div class="media-dialog__footer">
+      @if (mediaKind === 'audio') {
+        <p-button label="Убрать аудио из блока" icon="pi pi-trash" severity="danger" [text]="true"
+          [disabled]="localMedia.busy()" (onClick)="localMedia.removeAudio(); mediaDialogVisible = false" />
+      }
+      <p-button class="media-dialog__cancel" label="Отмена" severity="secondary" [text]="true"
+        [disabled]="localMedia.busy()" (onClick)="mediaDialogVisible = false" />
+    </div>
+  </ng-template>
+</p-dialog>

@@ -21,6 +21,7 @@ import {
   BridgeService,
   CastingAppearanceService,
   Pages,
+  SnowfallManager,
 } from '@lyri-cast/common-browser';
 import {
   selectCastingAppearance,
@@ -49,6 +50,7 @@ import { songFrame, songProgress } from '../../components/pixi-song-player/song-
 })
 export class PixiSongCastingComponent implements AfterViewInit {
   readonly blackout = inject(SongBlackoutService);
+  private readonly snowfall = inject(SnowfallManager);
   private lastProcess: SongStartCastingPayload | null = null;
   private readonly store = inject(Store);
   private readonly bridge = inject(BridgeService);
@@ -68,6 +70,8 @@ export class PixiSongCastingComponent implements AfterViewInit {
   readonly frame = computed(() => songFrame(this.process(), this.navigate()));
 
   constructor() {
+    effect(() => this.snowfall.setCastingPaused(!this.process() || this.paused()));
+    this.destroyRef.onDestroy(() => this.snowfall.setCastingPaused(false));
     effect(() => {
       const process = this.process();
       if (!process) return;

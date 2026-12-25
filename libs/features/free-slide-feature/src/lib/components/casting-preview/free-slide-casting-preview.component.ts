@@ -110,10 +110,11 @@ export class FreeSlideCastingPreviewComponent implements OnDestroy {
     );
 
     this.sub.add(
-      combineLatest([live$, navigate$, selected$]).subscribe(
-        async ([liveUrl, nav, sel]) => {
+      combineLatest([live$, navigate$, selected$, this.slideService.slides$]).subscribe(
+        async ([liveUrl, nav, sel, slides]) => {
           const renderVersion = ++this.renderVersion;
-          const slide = nav?.slide ?? sel;
+          const selectedSlide = nav?.slide ?? sel;
+          const slide = slides.find(slide => slide.id === selectedSlide?.id) ?? selectedSlide;
           if (!slide) {
             this.previewUrl$.next(null);
             return;

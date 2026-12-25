@@ -130,6 +130,8 @@ export class EditorSerializerService {
             ...baseData,
             type: 'shape',
             shape: node.shape,
+            audioUrl: node.audioUrl,
+            audioAssetId: node.audioAssetId,
             fill: node.fill,
             stroke: node.stroke,
             lineWidth: node.lineWidth,
@@ -180,7 +182,8 @@ export class EditorSerializerService {
     const urlsToPreload: string[] = [];
 
     for (const nodeData of data.nodes) {
-      if (nodeData.type === 'image' || nodeData.type === 'video') {
+      // VideoNode owns its HTMLVideoElement; Pixi Assets cannot infer video from extensionless svc URLs.
+      if (nodeData.type === 'image') {
         if (nodeData.assetId) {
           const objectURL = await this.assetStorage.getAssetObjectURL(
             nodeData.assetId
@@ -313,6 +316,8 @@ export class EditorSerializerService {
             options: {
               ...options,
               fill: nodeData.fill,
+              audioUrl: nodeData.audioUrl,
+              audioAssetId: nodeData.audioAssetId,
               stroke: nodeData.stroke,
               lineWidth: nodeData.lineWidth,
               bgAssetId: nodeData.bgAssetId, // Pass asset ID

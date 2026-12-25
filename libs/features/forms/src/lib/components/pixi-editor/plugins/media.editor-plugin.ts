@@ -242,7 +242,7 @@ export class MediaPlugin implements EditorPlugin {
         videoNode.y = addVideo.y ?? 140;
         videoNode.applyBoxSize(addVideo.options?.width ?? 480, addVideo.options?.height ?? 320);
         // Set assetId or url on the node for serialization
-        if (addVideo.assetId) videoNode.assetId = addVideo.assetId;
+        if (addVideo.assetId) { videoNode.assetId = addVideo.assetId; videoNode.url = ''; }
         else if (addVideo.url) videoNode.url = addVideo.url;
 
                 const nodeState = { id: videoNode.id, type: 'video' as const, ref: videoNode, destroy$: new Subject<void>() };

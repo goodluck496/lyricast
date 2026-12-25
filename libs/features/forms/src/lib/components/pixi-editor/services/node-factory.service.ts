@@ -146,6 +146,8 @@ export class NodeFactoryService {
           this.assetStorage,
           isCastingMode
         );
+        shapeNode.audioUrl = nodeData.audioUrl;
+        shapeNode.audioAssetId = nodeData.audioAssetId;
         shapeNode.fill = nodeData.fill;
         shapeNode.stroke = nodeData.stroke;
         shapeNode.lineWidth = nodeData.lineWidth * scaleFactor;
@@ -234,10 +236,12 @@ export class NodeFactoryService {
     if (src instanceof VideoNode) {
       const n = new VideoNode(undefined, isCastingMode);
       n.applyBoxSize(src.w, src.h);
-      n.sprite.texture = (src as VideoNode).sprite.texture;
-      n.sprite.anchor.set(0.5);
-      n.sprite.position.set(n.w / 2, n.h / 2);
-      n.sprite.scale.set((src as VideoNode).sprite.scale.x);
+      n.assetId = src.assetId;
+      n.url = src.url;
+      n.ready = (async () => {
+        const source = src.assetId ? await this.assetStorage.getAssetObjectURL(src.assetId) : src.url;
+        if (source && !n.destroyed) await n.setVideo(source);
+      })();
       return n;
     }
     if (src instanceof IframeNode) {
@@ -265,6 +269,9 @@ export class NodeFactoryService {
     }
     if (src instanceof ShapeNode) {
       const n = new ShapeNode(src.shape, this.assetStorage, isCastingMode);
+      n.audioUrl = src.audioUrl;
+      n.audioAssetId = src.audioAssetId;
+      if (src.bgAssetId) void n.setBackground(src.bgAssetId);
       n.fill = src.fill;
       n.stroke = src.stroke;
       n.lineWidth = src.lineWidth;

@@ -23,9 +23,9 @@ import {
 import { PageContainerComponent } from '@lyri-cast/ui-lib';
 import {
   FreeSlidePages,
-  MainComponentService,
   PAGE_CONTAINER_TEMPLATES,
   Pages,
+  presenterCommand,
 } from '@lyri-cast/common-browser';
 import { FreeSlideService } from './free-slide.service';
 import { InputTextModule } from 'primeng/inputtext';
@@ -42,7 +42,6 @@ import {
   Subject,
   take,
   takeUntil,
-  tap,
   timeout,
   withLatestFrom,
 } from 'rxjs';
@@ -64,7 +63,7 @@ import {
   ShapeNode,
   TextNode,
 } from '@lyri-cast/form';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FreeSlideApiService } from '@lyri-cast/free-slide';
 import { ConfirmationService, PrimeTemplate } from 'primeng/api';
 import { Ripple } from 'primeng/ripple';
@@ -81,6 +80,12 @@ import {
   PptxProgressDialogComponent,
   PptxProgressState,
 } from '../../components/pptx-progress-dialog/pptx-progress-dialog.component';
+
+type SlideNavigationContext = {
+  castingStarted: boolean;
+  process: { slides: Slide[]; fromIndex: number } | null;
+  navigate: { index?: number } | null;
+};
 
 @Component({
   selector: 'lyri-free-slide',
@@ -114,6 +119,7 @@ import {
 export class FreeSlideComponent implements AfterViewInit {
   cdr = inject(ChangeDetectorRef);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly api = inject(FreeSlideApiService);
   store = inject(Store);
   actions$ = inject(Actions);
@@ -128,30 +134,10 @@ export class FreeSlideComponent implements AfterViewInit {
   changePresentation$ = new Subject<void>();
 
   private initKeyboardControl() {
-    const directions = new Map<string, 'prev' | 'next'>([
-      ['ArrowUp', 'prev'],
-      ['ArrowLeft', 'prev'],
-      ['ArrowDown', 'next'],
-      ['ArrowRight', 'next'],
-    ]);
-
     fromEvent<KeyboardEvent>(window, 'keydown')
       .pipe(
         takeUntil(this.changePresentation$),
         takeUntilDestroyed(this.destroyRef),
-        filter((event) => {
-          const el = event.target;
-          return !(
-            el instanceof HTMLElement &&
-            (el.matches('input, textarea, select') || el.isContentEditable)
-          );
-        }),
-        tap((event) => {
-          if (directions.has(event.key)) {
-            event.preventDefault();
-          }
-        }),
-        debounceTime(100),
         withLatestFrom(
           this.store.select(selectFreeSlideCastingStarted),
           this.store.select(selectFreeSlideCastingProcess),
@@ -159,27 +145,27 @@ export class FreeSlideComponent implements AfterViewInit {
         )
       )
       .subscribe(([event, castingStarted, process, navigate]) => {
-        const dir = directions.get(event.key);
-        if (dir) {
-          this.onNavigateByKeyboard(dir, {
-            castingStarted,
-            process,
-            navigate,
-          });
-        }
-
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          this.onStartCastingByKeyboard();
-        }
-
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          this.store.dispatch(
-            FreeSlideActions[FreeSlideActionsEnum.pauseCasting]()
-          );
-        }
+        this.onPresenterKey(event, { castingStarted, process, navigate });
       });
+  }
+
+  isActivePage(): boolean {
+    return this.router.isActive(this.$pagePath().join('/'), {
+      paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored',
+    });
+  }
+
+  onPresenterKey(event: KeyboardEvent, context: SlideNavigationContext): void {
+    // Route reuse keeps this listener alive after the editor is detached.
+    if (!this.isActivePage()) return;
+    const command = presenterCommand(event);
+    if (!command || command === 'blackout') return;
+    event.preventDefault();
+    switch (command) {
+      case 'prev': case 'next': this.onNavigateByKeyboard(command, context); break;
+      case 'start': this.onStartCastingByKeyboard(); break;
+      case 'pause': this.store.dispatch(FreeSlideActions[FreeSlideActionsEnum.pauseCasting]()); break;
+    }
   }
 
   private onStartCastingByKeyboard() {
@@ -204,11 +190,7 @@ export class FreeSlideComponent implements AfterViewInit {
 
   private onNavigateByKeyboard(
     dir: 'prev' | 'next',
-    ctx: {
-      castingStarted: boolean;
-      process: { slides: Slide[]; fromIndex: number } | null;
-      navigate: { index?: number } | null;
-    }
+    ctx: SlideNavigationContext
   ) {
     if (ctx.castingStarted && ctx.process?.slides?.length) {
       const currentIndex =
@@ -507,6 +489,9 @@ export class FreeSlideComponent implements AfterViewInit {
 
   async onSelectSlide(slide: SlideDto | Slide) {
     const selection = ++this.selectionVersion;
+    // Record the user's choice before saving the old editor: a quick Start must
+    // not read the previous slide from the store while that save is pending.
+    this.store.dispatch(FreeSlideActions[FreeSlideActionsEnum.selectSlide](slide));
     // Автосохранение текущего слайда перед переключением
     if (
       this.loadedSlideId &&
@@ -532,10 +517,6 @@ export class FreeSlideComponent implements AfterViewInit {
     this.savedEditorState = undefined;
     this.slideService.setLivePreviewObjectUrl(null);
 
-    // Обновляем UI/стор сразу, чтобы клик по слайду ощущался мгновенно
-    this.store.dispatch(
-      FreeSlideActions[FreeSlideActionsEnum.selectSlide](slide)
-    );
     this.slideService.notifyUiUpdate();
     this.cdr.markForCheck();
 
@@ -970,12 +951,6 @@ export class FreeSlideComponent implements AfterViewInit {
     this.initKeyboardControl();
   }
 
-  constructor() {
-    const shell = inject(MainComponentService);
-    shell.hideMainHeader.set(true);
-    this.destroyRef.onDestroy(() => shell.hideMainHeader.set(false));
-  }
-
   ngAfterViewInit() {
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1106,7 +1081,7 @@ export class FreeSlideComponent implements AfterViewInit {
 
     return Object.entries(value).some(([key, child]) => {
       if (
-        (key === 'assetId' || key === 'bgAssetId') &&
+        (key === 'assetId' || key === 'bgAssetId' || key === 'audioAssetId') &&
         typeof child === 'string' &&
         child === assetId
       ) {

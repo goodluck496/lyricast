@@ -6,7 +6,7 @@ import { presenterCommand } from './presenter-keys';
 import { SongBlackoutService } from './song-blackout.service';
 
 describe('Presenter keys', () => {
-  it.each([['PageUp','prev'], ['PageDown','next'], ['Enter','start'], ['Tab','next'], ['Escape','pause']])('maps %s', (key, expected) => {
+  it.each([['ArrowLeft','prev'], ['ArrowUp','prev'], ['ArrowRight','next'], ['ArrowDown','next'], ['PageUp','prev'], ['PageDown','next'], ['Enter','start'], ['Tab','next'], ['Escape','pause']])('maps %s', (key, expected) => {
     expect(presenterCommand(new KeyboardEvent('keydown', { key }))).toBe(expected);
   });
   it('recognizes physical B on Russian and English layouts', () => {

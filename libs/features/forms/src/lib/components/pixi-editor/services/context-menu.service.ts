@@ -13,6 +13,7 @@ export interface CommandBusLike {
 
 export class ContextMenuService {
   private menuEl?: HTMLDivElement;
+  private menuClosed$?: Subject<void>;
   constructor(
     private readonly host: HTMLDivElement,
     private readonly bus: CommandBusLike,
@@ -54,17 +55,23 @@ export class ContextMenuService {
     const el = document.createElement('div');
     el.className = 'ctx-menu';
     const rect = this.host.getBoundingClientRect();
-    const left = x - rect.left;
-    const top = y - rect.top;
+    const bounds = this.visibleBounds(rect);
+    const availableWidth = Math.max(0, bounds.right - bounds.left);
+    const availableHeight = Math.max(0, bounds.bottom - bounds.top);
+    if (!availableWidth || !availableHeight) return;
     Object.assign(el.style, {
-      position: 'absolute', left: `${left}px`, top: `${top}px`,
+      position: 'absolute', left: '0', top: '0', visibility: 'hidden',
+      boxSizing: 'border-box', overflowY: 'auto', overflowX: 'hidden',
+      maxWidth: `${availableWidth}px`, maxHeight: `${availableHeight}px`,
+      overflowWrap: 'anywhere',
       background: '#111827', color: '#e5e7eb',
       border: '1px solid #334155', borderRadius: '8px',
-      padding: '6px 0', zIndex: '50', minWidth: '180px',
+      padding: '6px 0', zIndex: '50', minWidth: `${Math.min(180, availableWidth)}px`,
       boxShadow: '0 8px 20px rgba(0,0,0,0.35)'
     } as CSSStyleDeclaration);
 
     const menuClosed$ = new Subject<void>();
+    this.menuClosed$ = menuClosed$;
     const addItem = (label: string, action: () => void) => {
       const i = document.createElement('div'); i.textContent = label;
       Object.assign(i.style, { padding: '8px 12px', cursor: 'pointer', userSelect: 'none' } as CSSStyleDeclaration);
@@ -73,7 +80,7 @@ export class ContextMenuService {
       fromEvent<MouseEvent>(i, 'click').pipe(takeUntil(menuClosed$)).subscribe(() => { action(); closeLocal(); });
       el.appendChild(i);
     };
-    const closeLocal = () => { this.close(); menuClosed$.next(); menuClosed$.complete(); };
+    const closeLocal = () => this.close();
 
     const hasSelection = (this.store.snapshot(s => s.selectedIds)?.length || 0) > 0;
     if (!hasSelection) {
@@ -123,17 +130,66 @@ export class ContextMenuService {
       addItem('Send backward', () => this.bus.emit({ t: 'SEND_BACKWARD' }));
     }
 
-    this.host.appendChild(el); this.menuEl = el;
+    this.host.appendChild(el);
+    this.menuEl = el;
+    const position = placeContextMenu({ x, y }, { width: el.offsetWidth, height: el.offsetHeight }, bounds);
+    el.style.left = `${position.x - rect.left + this.host.scrollLeft - this.host.clientLeft}px`;
+    el.style.top = `${position.y - rect.top + this.host.scrollTop - this.host.clientTop}px`;
+    el.style.visibility = 'visible';
 
-    setTimeout(() => {
-      fromEvent<MouseEvent>(document, 'click')
-        .pipe(first(), takeUntil(menuClosed$))
-        .subscribe(() => closeLocal());
-      fromEvent<KeyboardEvent>(document, 'keydown')
-        .pipe(filter((e) => e.key === 'Escape'), first(), takeUntil(menuClosed$))
-        .subscribe(() => closeLocal());
-    }, 0);
+    // Opening is a contextmenu event, so these click listeners need no delayed setup.
+    fromEvent<MouseEvent>(document, 'click')
+      .pipe(first(), takeUntil(menuClosed$))
+      .subscribe(closeLocal);
+    fromEvent<KeyboardEvent>(document, 'keydown')
+      .pipe(filter(event => event.key === 'Escape'), first(), takeUntil(menuClosed$))
+      .subscribe(closeLocal);
+    fromEvent(window, 'resize').pipe(first(), takeUntil(menuClosed$)).subscribe(closeLocal);
   }
 
-  close() { this.menuEl?.remove(); this.menuEl = undefined; }
+  private visibleBounds(hostRect: DOMRect): MenuBounds {
+    const bounds = {
+      left: Math.max(0, hostRect.left), top: Math.max(0, hostRect.top),
+      right: Math.min(window.innerWidth, hostRect.right), bottom: Math.min(window.innerHeight, hostRect.bottom),
+    };
+    // The canvas host itself allows overflow, but its editor panels may clip it.
+    for (let parent = this.host.parentElement; parent; parent = parent.parentElement) {
+      const style = getComputedStyle(parent);
+      const rect = parent.getBoundingClientRect();
+      if (/(hidden|clip|scroll|auto)/.test(style.overflowX || style.overflow)) {
+        bounds.left = Math.max(bounds.left, rect.left);
+        bounds.right = Math.min(bounds.right, rect.right);
+      }
+      if (/(hidden|clip|scroll|auto)/.test(style.overflowY || style.overflow)) {
+        bounds.top = Math.max(bounds.top, rect.top);
+        bounds.bottom = Math.min(bounds.bottom, rect.bottom);
+      }
+    }
+    const margin = 6;
+    return { left: bounds.left + margin, top: bounds.top + margin,
+      right: bounds.right - margin, bottom: bounds.bottom - margin };
+  }
+
+  close(): void {
+    this.menuClosed$?.next();
+    this.menuClosed$?.complete();
+    this.menuClosed$ = undefined;
+    this.menuEl?.remove();
+    this.menuEl = undefined;
+  }
+}
+
+interface MenuBounds { left: number; top: number; right: number; bottom: number; }
+
+function placeContextMenu(
+  point: { x: number; y: number }, size: { width: number; height: number }, bounds: MenuBounds
+): { x: number; y: number } {
+  const width = Math.min(size.width, Math.max(0, bounds.right - bounds.left));
+  const height = Math.min(size.height, Math.max(0, bounds.bottom - bounds.top));
+  const x = point.x + width <= bounds.right ? point.x : point.x - width;
+  const y = point.y + height <= bounds.bottom ? point.y : point.y - height;
+  return {
+    x: Math.max(bounds.left, Math.min(x, bounds.right - width)),
+    y: Math.max(bounds.top, Math.min(y, bounds.bottom - height)),
+  };
 }

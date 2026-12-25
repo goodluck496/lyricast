@@ -94,7 +94,9 @@ export class HistoryService {
     }
     
     const command = this.history[this.currentIndex];
-    command.undo();
+    const result = command.undo();
+    if (result instanceof Promise) void result.then(() => this.commandExecutedSubject.next(command));
+    else this.commandExecutedSubject.next(command);
     this.currentIndex--;
     
     this.updateState();
@@ -113,7 +115,9 @@ export class HistoryService {
     
     this.currentIndex++;
     const command = this.history[this.currentIndex];
-    command.execute();
+    const result = command.execute();
+    if (result instanceof Promise) void result.then(() => this.commandExecutedSubject.next(command));
+    else this.commandExecutedSubject.next(command);
     
     this.updateState();
     return true;

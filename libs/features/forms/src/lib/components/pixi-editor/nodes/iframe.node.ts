@@ -6,6 +6,7 @@ import { loadTextureRobust } from '../utils/texture-loader';
 export class IframeNode extends NodeBase {
   readonly type = 'iframe' as const;
   url = 'about:blank';
+  readonly ready: Promise<void>;
   private bgG = new Graphics();
   private placeholderSprite = new Sprite();
 
@@ -18,12 +19,11 @@ export class IframeNode extends NodeBase {
     this.addChild(this.placeholderSprite);
     this.addChild(this.handlesContainer);
     
-    this.drawFrame();
+    this.applyBoxSize(this.w, this.h);
     this.drawHandles(true);
     
-    if (this.url.includes('youtube') || this.url.includes('youtu.be')) {
-      this.loadYoutubeThumbnail();
-    }
+    this.ready = this.url.includes('youtube') || this.url.includes('youtu.be')
+      ? this.loadYoutubeThumbnail() : Promise.resolve();
   }
 
   private async loadYoutubeThumbnail() {
@@ -32,6 +32,7 @@ export class IframeNode extends NodeBase {
       const videoId = match[1];
       try {
         const tex = await loadTextureRobust(`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`);
+        if (this.destroyed) return;
         this.placeholderSprite.texture = tex;
         this.applyBoxSize(this.w, this.h);
       } catch (e) {

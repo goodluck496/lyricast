@@ -1,10 +1,13 @@
-import { DestroyOptions, Sprite, Texture } from 'pixi.js';
-import { loadTextureRobust } from '../utils/texture-loader';
+import { DestroyOptions, Sprite, Texture, VideoSource } from 'pixi.js';
 import { NodeBase } from './base.node';
 
 export class VideoNode extends NodeBase {
   public sprite: Sprite;
   public assetId?: string; // For locally stored assets
+  private video?: HTMLVideoElement;
+  private ownedTexture?: Texture;
+  private cancelLoad?: () => void;
+  public ready: Promise<void> = Promise.resolve();
   public url = ''; // For external URLs
 
   get videoUrl(): string {
@@ -21,35 +24,54 @@ export class VideoNode extends NodeBase {
     this.drawHandles(true);
 
     if (initialSource) {
-      // Determine if initialSource is an assetId or a URL
-      if (
-        initialSource.startsWith('http:') ||
-        initialSource.startsWith('https:') ||
-        initialSource.startsWith('data:')
-      ) {
-        this.url = initialSource;
-      } else {
-        this.assetId = initialSource;
-      }
-      void this.setVideo(initialSource);
+      this.url = initialSource;
+      this.ready = this.setVideo(initialSource);
     }
   }
 
-  async setVideo(source: string) {
+  async setVideo(source: string): Promise<void> {
+    this.releaseVideo();
+    const video = document.createElement('video');
+    this.video = video;
+    video.crossOrigin = 'anonymous';
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
     try {
-      const texture = await loadTextureRobust(source);
+      await new Promise<void>((resolve, reject) => {
+        const cleanup = () => {
+          video.removeEventListener('loadeddata', loaded);
+          video.removeEventListener('error', failed);
+          this.cancelLoad = undefined;
+        };
+        const loaded = () => { cleanup(); resolve(); };
+        const failed = () => { cleanup(); reject(new Error('Не удалось загрузить видео')); };
+        this.cancelLoad = () => { cleanup(); resolve(); };
+        video.addEventListener('loadeddata', loaded, { once: true });
+        video.addEventListener('error', failed, { once: true });
+        video.src = source;
+        video.load();
+      });
+      if (this.destroyed || this.video !== video) return;
+      const texture = new Texture({ source: new VideoSource({ resource: video, autoPlay: false }) });
+      this.ownedTexture = texture;
       this.sprite.texture = texture;
-      this.sprite.width = texture.width;
-      this.sprite.height = texture.height;
-      this.applyBoxSize(texture.width, texture.height);
-    } catch (e) {
-      console.error('Failed to load video:', source, e);
-      // Fallback to a placeholder or clear the video
-      this.sprite.texture = Texture.WHITE;
-      this.sprite.width = 100;
-      this.sprite.height = 100;
-      this.applyBoxSize(100, 100);
+      this.applyBoxSize(this.w, this.h);
+    } catch (error) {
+      if (!this.destroyed && this.video === video) console.warn('[VideoNode]', error);
     }
+  }
+
+  private releaseVideo(): void {
+    this.cancelLoad?.();
+    if (this.video) {
+      this.video.pause();
+      this.video.removeAttribute('src');
+      this.video.load();
+      this.video = undefined;
+    }
+    this.ownedTexture?.destroy(true);
+    this.ownedTexture = undefined;
   }
 
   applyBoxSize(w: number, h: number): void {
@@ -66,7 +88,7 @@ export class VideoNode extends NodeBase {
   }
 
   override destroy(options?: DestroyOptions | boolean): void {
-    this.sprite.destroy(options);
+    this.releaseVideo();
     super.destroy(options);
   }
 }

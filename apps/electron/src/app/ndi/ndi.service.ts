@@ -269,12 +269,25 @@ export class NdiBroadcasterService {
           finishClosing();
         }
       });
+      // A full renderer reload destroys its AudioContext while the NDI sender survives.
+      // Media playback also retries a previously failed/ended capture; preload is idempotent.
+      let audioErrorReported = false;
+      const ensureAudioCapture = () => {
+        if (!session.active || offscreenWin.isDestroyed()) return;
+        void this.startAudioCapture(offscreenWin.webContents).then(() => {
+          audioErrorReported = false;
+        }).catch((error) => {
+          if (!audioErrorReported) {
+            console.error(`[NDI] Не удалось захватить звук "${config.streamName}".`, error);
+            audioErrorReported = true;
+          }
+        });
+      };
+      offscreenWin.webContents.on('did-finish-load', ensureAudioCapture);
+      offscreenWin.webContents.on('media-started-playing', ensureAudioCapture);
       try {
         await offscreenWin.loadURL(targetUrl.href);
         offscreenWin.webContents.invalidate();
-        void this.startAudioCapture(offscreenWin.webContents).catch((error) => {
-          console.error(`[NDI] Не удалось захватить звук "${config.streamName}".`, error);
-        });
       } catch (error) {
         if (!offscreenWin.isDestroyed()) offscreenWin.destroy();
         throw error;
@@ -390,7 +403,7 @@ export class NdiBroadcasterService {
     const session = [...this.activeStreams.values()].find(
       (stream) => stream.offscreenWindow.webContents === contents
     );
-    if (!session || !(pcm instanceof Float32Array) || pcm.length !== 2048 || sampleRate !== 48000) return;
+    if (!session?.active || !(pcm instanceof Float32Array) || pcm.length !== 2048 || sampleRate !== 48000) return;
     const channelStrideBytes = pcm.byteLength / 2;
     await session.sender.audio({
       sampleRate,

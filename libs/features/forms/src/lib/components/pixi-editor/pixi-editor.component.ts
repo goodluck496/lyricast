@@ -1,3 +1,5 @@
+import { EditorNodeBadgesService } from './services/editor-node-badges.service';
+import { LocalMediaService } from './services/local-media.service';
 import { EditorSerializerService } from './services/editor-serializer.service';
 
 import {
@@ -19,6 +21,7 @@ import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputNumberModule } from 'primeng/inputnumber';
+import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { SliderModule } from 'primeng/slider';
@@ -91,6 +94,7 @@ type WorldContainer = Container & { app: Application };
     ButtonModule,
     FloatLabelModule,
     InputNumberModule,
+    InputTextModule,
     SelectModule,
     ToggleSwitchModule,
     SliderModule,
@@ -154,6 +158,7 @@ export class PixiSlideEditorV2Component
   readonly bus = inject(CommandBusService);
   readonly utils = inject(EditorUtilsService);
   readonly overlay = inject(OverlayService);
+  private readonly nodeBadges = inject(EditorNodeBadgesService);
   readonly history = inject(HistoryService);
   private readonly zone = inject(NgZone);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -304,9 +309,10 @@ export class PixiSlideEditorV2Component
     this.ctxMenu?.close();
     this.overlay.teardownEditor();
     this.overlay.detachIframe();
+    this.nodeBadges.clear();
     this.plugins.forEach((plugin) => plugin.dispose?.());
     this.hostResizeObserver?.disconnect();
-    this.app?.destroy(true);
+    this.app?.destroy(true, { children: true });
   }
 
   private async initPixi() {
@@ -348,6 +354,21 @@ export class PixiSlideEditorV2Component
 
     // Overlay host
     this.overlay.setHost(this.hostRef.nativeElement);
+    this.nodeBadges.setHost(this.hostRef.nativeElement);
+    const observedMedia = new WeakSet<NodeBase>();
+    this.app.ticker.add(() => {
+      const nodeStates = this.store.snapshot(state => Object.values(state.nodes));
+      const nodes = nodeStates.map(node => node.ref);
+      this.overlay.syncIframes(nodes);
+      this.nodeBadges.sync(nodeStates);
+      for (const node of nodes) {
+        if (!(node instanceof IframeNode || node instanceof VideoNode) || observedMedia.has(node)) continue;
+        observedMedia.add(node);
+        void node.ready.then(() => {
+          if (!node.destroyed && this.store.snapshot(state => state.nodes[node.id]?.ref) === node) this.change$.next();
+        });
+      }
+    });
 
     // Stage click to deselect (and commit any open textarea editor)
     this.app.stage.eventMode = 'static';
@@ -492,7 +513,6 @@ export class PixiSlideEditorV2Component
       app.renderer.resize(width, height);
       this.grid.width = width;
       this.grid.height = height;
-      this.sceneViewport.resetCanonicalDimensions();
       this.sceneViewport.updateSceneBounds();
     });
     this.hostResizeObserver.observe(host);
@@ -631,7 +651,6 @@ export class PixiSlideEditorV2Component
       .subscribe((cmd) => {
         const zoomCommand = cmd as Extract<EditorCommand, { t: 'ZOOM' }>;
         this.store.setZoom(zoomCommand.z);
-        this.world.scale.set(zoomCommand.z);
         this.guides.draw([]);
         this.sceneViewport.updateSceneBounds(); // Обновляем границы при изменении zoom
         const selectedId = this.store.snapshot((state) => state.selectedIds)[0];
@@ -1017,9 +1036,26 @@ export class PixiSlideEditorV2Component
   onImageUrl() {
     this.openAssetPicker('image');
   }
-  async onVideoUrl() {
-    const url = await this.dialog.askUrl('Video URL');
-    if (url) this.emit({ t: 'ADD_VIDEO', url });
+  readonly localMedia = inject(LocalMediaService);
+  mediaDialogVisible = false;
+  mediaKind: 'audio' | 'video' = 'video';
+  mediaUrl = '';
+
+  onVideoUrl() { this.openMediaDialog('video'); }
+  openMediaDialog(kind: 'audio' | 'video') {
+    this.mediaKind = kind;
+    this.mediaUrl = '';
+    this.localMedia.error.set('');
+    this.mediaDialogVisible = true;
+  }
+  async addMedia(source: string | File) {
+    if (await this.localMedia.add(this.mediaKind, source)) this.mediaDialogVisible = false;
+  }
+  onMediaFile(event: Event) {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const file = event.target.files?.[0];
+    if (file) void this.addMedia(file);
+    event.target.value = '';
   }
   async onIframeUrl() {
     const url = await this.dialog.askUrl('URL to embed');
@@ -1262,6 +1298,7 @@ export class PixiSlideEditorV2Component
   public async generateSnapshot(options?: {
     resolution?: number;
   }): Promise<Blob | null> {
+    if (!this.app?.renderer || !this.world || this.world.destroyed) return null;
     // Snapshot only the artwork. Changing selection here interrupts active controls.
     const decorations = this.store.snapshot(state =>
       state.selectedIds.flatMap(id => {
@@ -1374,6 +1411,7 @@ export class PixiSlideEditorV2Component
     this.resetViewport();
     this.history.clear();
     this.overlay.detachIframe();
+    this.nodeBadges.clear();
   }
 
   stopScrollDrag(event: Event) {

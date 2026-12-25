@@ -6,7 +6,7 @@ import { ShapeNode } from '../nodes';
 import { Subject } from 'rxjs';
 import { DragResizeService } from '../services/drag-resize.service';
 import { AssetStorageService } from '../services/asset-storage.service';
-import { ChangeBackgroundCommand } from '../services/history-commands';
+import { AddNodeCommand, ChangeBackgroundCommand } from '../services/history-commands';
 
 /**
  * ShapesPlugin creates basic geometric nodes (rect, ellipse, line).
@@ -29,6 +29,8 @@ export class ShapesPlugin implements EditorPlugin {
       .subscribe((cmd) => {
         const addShape = cmd as Extract<EditorCommand, { t: 'ADD_SHAPE' }>;
         const shapeNode = new ShapeNode(addShape.shape, this.assetStorage);
+        shapeNode.audioUrl = addShape.options?.audioUrl;
+        shapeNode.audioAssetId = addShape.options?.audioAssetId;
         shapeNode.x = addShape.x;
         shapeNode.y = addShape.y;
 
@@ -49,15 +51,9 @@ export class ShapesPlugin implements EditorPlugin {
           addShape?.options?.width ?? 200,
           addShape?.shape === 'line' ? 1 : addShape?.options?.height ?? 120
         );
-        ctx.world.addChild(shapeNode);
         const newId = shapeNode.id;
         const destroy$ = new Subject<void>();
-        ctx.store.addNode({
-          id: newId,
-          type: 'shape',
-          ref: shapeNode,
-          destroy$,
-        });
+        ctx.history.execute(new AddNodeCommand({ id: newId, type: 'shape', ref: shapeNode, destroy$ }, ctx.world, ctx.store));
         this.drag.bind(shapeNode, destroy$, {
           cfg: ctx.cfg,
           store: ctx.store,

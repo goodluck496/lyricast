@@ -812,6 +812,7 @@ export class AssetManagementComponent implements OnInit {
       if (
         (key === 'assetId' ||
           key === 'bgAssetId' ||
+          key === 'audioAssetId' ||
           key === 'backgroundImageUrl') &&
         typeof child === 'string'
       ) {
@@ -877,6 +878,7 @@ export class AssetManagementComponent implements OnInit {
       if (
         (key === 'assetId' ||
           key === 'bgAssetId' ||
+          key === 'audioAssetId' ||
           key === 'backgroundImageUrl') &&
         typeof child === 'string'
       ) {

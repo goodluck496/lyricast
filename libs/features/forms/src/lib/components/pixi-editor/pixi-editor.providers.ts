@@ -1,3 +1,4 @@
+import { EditorNodeBadgesService } from './services/editor-node-badges.service';
 import { DEFAULT_CONFIG, EDITOR_CONFIG } from './types';
 import { EDITOR_PLUGINS } from './core';
 import {
@@ -21,10 +22,13 @@ import {
 } from './services';
 import { EditorSerializerService } from './services/editor-serializer.service';
 import { NodeFactoryService } from './services/node-factory.service';
+import { LocalMediaService } from './services/local-media.service';
 import { SceneViewportService } from './services/scene-viewport.service';
 
 export const PIXI_EDITOR_PROVIDERS = () => {
   return [
+    LocalMediaService,
+    EditorNodeBadgesService,
     EditorStore,
     EditorSerializerService,
     SceneViewportService,

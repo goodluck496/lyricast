@@ -13,6 +13,8 @@ import { AssetStorageService } from '../services';
 export class ShapeNode extends NodeBase implements BackgroundHostNode {
   readonly type = 'shape' as const;
   shape: 'rect' | 'ellipse' | 'line' = 'rect';
+  audioUrl?: string;
+  audioAssetId?: string;
   stroke = 0xffffff;
   fill = 0x000000;
   lineWidth = 2;

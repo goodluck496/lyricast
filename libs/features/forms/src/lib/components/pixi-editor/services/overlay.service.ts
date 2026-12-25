@@ -35,8 +35,8 @@ export class OverlayService {
   private liveSyncFrameId: number | null = null;
   private liveSyncInProgress = false;
 
+  private readonly iframes = new Map<string, { node: IframeNode; element: HTMLIFrameElement }>();
   private iframeEl?: HTMLIFrameElement;
-  private iframeForNodeId?: string;
 
   constructor(
     private readonly store: EditorStore,
@@ -342,60 +342,65 @@ export class OverlayService {
     this.syncToNode(node);
   }
 
-  /** === iframe (как было) === */
+  /** Persistent overlays are independent of selection, snapping and guides. */
   attachIframe(node: IframeNode | VideoNode) {
-    if (!this.hostEl) return;
-    const b = node.getBounds();
-    if (this.iframeEl && this.iframeForNodeId === node.id) {
-      const m = 10;
-      const left = b.x + m,
-        top = b.y + m,
-        width = Math.max(10, b.width - m * 2),
-        height = Math.max(10, b.height - m * 2);
-      Object.assign(this.iframeEl.style, {
-        left: `${left}px`,
-        top: `${top}px`,
-        width: `${width}px`,
-        height: `${height}px`,
-      } as CSSStyleDeclaration);
-      return;
+    if (!this.hostEl || !(node instanceof IframeNode)) return;
+    let entry = this.iframes.get(node.id);
+    if (!entry) {
+      const element = document.createElement('iframe');
+      element.src = node.url;
+      element.allow = 'autoplay; encrypted-media; picture-in-picture';
+      element.allowFullscreen = true;
+      Object.assign(element.style, {
+        position: 'absolute', border: 'none', zIndex: '5', pointerEvents: 'none',
+        transformOrigin: 'top left',
+      });
+      this.hostEl.appendChild(element);
+      entry = { node, element };
+      this.iframes.set(node.id, entry);
     }
-    this.detachIframe();
-    const el = document.createElement('iframe');
-    el.src = node.url;
-    el.allow =
-      'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
-    el.setAttribute('allowfullscreen', 'true');
-    const m = 10;
-    const left = b.x + m,
-      top = b.y + m,
-      width = Math.max(10, b.width - m * 2),
-      height = Math.max(10, b.height - m * 2);
-    const deg = ((node.rotation || 0) * 180) / Math.PI;
-    Object.assign(el.style, {
-      position: 'absolute',
-      left: `${left}px`,
-      top: `${top}px`,
-      width: `${width}px`,
-      height: `${height}px`,
-      border: 'none',
-      zIndex: '5',
-      pointerEvents: 'none',
-      transform: `rotate(${deg}deg)`,
-      transformOrigin: 'center center',
-    } as CSSStyleDeclaration);
-    this.hostEl.appendChild(el);
-    this.iframeEl = el;
-    this.iframeForNodeId = node.id;
+    this.iframeEl = entry.element;
+    this.syncIframe(node, entry.element);
+  }
+
+  syncIframes(nodes: NodeBase[]): void {
+    const ids = new Set(nodes.map(node => node.id));
+    for (const [id, entry] of this.iframes) {
+      if (entry.node.destroyed || !ids.has(id)) {
+        entry.element.remove();
+        this.iframes.delete(id);
+      }
+    }
+    for (const node of nodes) {
+      if (!(node instanceof IframeNode)) continue;
+      const entry = this.iframes.get(node.id);
+      if (!entry) this.attachIframe(node);
+      else this.syncIframe(node, entry.element);
+    }
+  }
+
+  private syncIframe(node: IframeNode, element: HTMLIFrameElement): void {
+    const origin = node.toGlobal({ x: 0, y: 0 });
+    const transform = node.worldTransform;
+    const scaleX = Math.hypot(transform.a, transform.b);
+    const scaleY = Math.hypot(transform.c, transform.d);
+    Object.assign(element.style, {
+      left: `${origin.x}px`, top: `${origin.y}px`,
+      width: `${Math.max(1, node.w * scaleX)}px`, height: `${Math.max(1, node.h * scaleY)}px`,
+      transform: `rotate(${Math.atan2(transform.b, transform.a)}rad)`,
+      opacity: String(node.alpha),
+    });
   }
 
   detachIframe() {
-    this.iframeEl?.remove();
+    for (const { element } of this.iframes.values()) element.remove();
+    this.iframes.clear();
     this.iframeEl = undefined;
-    this.iframeForNodeId = undefined;
   }
   setIframeInteractive(on: boolean) {
-    if (this.iframeEl) this.iframeEl.style.pointerEvents = on ? 'auto' : 'none';
+    for (const { element } of this.iframes.values()) {
+      element.style.pointerEvents = on && element === this.iframeEl ? 'auto' : 'none';
+    }
   }
 
   /** === синхронизация позиций === */
@@ -456,22 +461,9 @@ export class OverlayService {
       this.editorRef?.changeDetectorRef.detectChanges();
     }
 
-    if (this.iframeEl && node instanceof IframeNode) {
-      const b = node.getBounds();
-      const m = 10;
-      const left = b.x + m,
-        top = b.y + m,
-        width = Math.max(10, b.width - m * 2),
-        height = Math.max(10, b.height - m * 2);
-      const deg = ((node.rotation || 0) * 180) / Math.PI;
-      Object.assign(this.iframeEl.style, {
-        left: `${left}px`,
-        top: `${top}px`,
-        width: `${width}px`,
-        height: `${height}px`,
-        transform: `rotate(${deg}deg)`,
-        transformOrigin: 'center center',
-      } as CSSStyleDeclaration);
+    if (node instanceof IframeNode) {
+      const entry = this.iframes.get(node.id);
+      if (entry) this.syncIframe(node, entry.element);
     }
   }
 }

@@ -1,12 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { Application, Container, Graphics, Texture } from 'pixi.js';
 import { EditorStore } from './editor-store.service';
-import { EDITOR_CONFIG } from '../types';
 
 @Injectable()
 export class SceneViewportService {
   private readonly store = inject(EditorStore);
-  private readonly cfg = inject(EDITOR_CONFIG);
 
   public app!: Application;
   public world!: Container;
@@ -18,11 +16,7 @@ export class SceneViewportService {
   public baseSceneWidth = 1920;
   public baseSceneHeight = 1080;
 
-  private canonicalCanvasWidth: number | null = null;
-
-  public resetCanonicalDimensions(): void {
-    this.canonicalCanvasWidth = null;
-  }
+  private canonicalCanvasSize?: { width: number; height: number };
 
   getSceneBounds(): { x: number; y: number; width: number; height: number } {
     // Возвращаем фактическое положение и размер сцены в координатах stage
@@ -35,50 +29,46 @@ export class SceneViewportService {
   }
 
   updateSceneBounds() {
+    const canvasWidth = this.app.screen.width;
+    const canvasHeight = this.app.screen.height;
+    // A hidden host must not replace the slide coordinate system with zero dimensions.
+    if (canvasWidth <= 0 || canvasHeight <= 0) return;
+    this.canonicalCanvasSize ??= { width: canvasWidth, height: canvasHeight };
+    const canonical = this.canonicalCanvasSize;
+    const zoom = this.store.snapshot((s) => s.zoom);
+    const margin = this.aspectRatio === 'none' ? 1 : 0.9;
+
+    if (this.aspectRatio === 'none') {
+      this.baseSceneWidth = canonical.width;
+      this.baseSceneHeight = canonical.height;
+    } else {
+      const ratio = this.aspectRatio === '16:9' ? 16 / 9 : 4 / 3;
+      this.baseSceneWidth = Math.min(canonical.width, canonical.height * ratio) * margin;
+      this.baseSceneHeight = this.baseSceneWidth / ratio;
+    }
+    // Slide coordinates stay stable; only the viewing transform follows the host.
+    this.sceneWidth = this.baseSceneWidth;
+    this.sceneHeight = this.baseSceneHeight;
+    const fitScale = Math.min(
+      canvasWidth * margin / this.sceneWidth,
+      canvasHeight * margin / this.sceneHeight
+    );
+    const viewScale = fitScale * zoom;
+    this.world.scale.set(viewScale);
+    this.world.x = (canvasWidth - this.sceneWidth * viewScale) / 2;
+    this.world.y = (canvasHeight - this.sceneHeight * viewScale) / 2;
+
     if (this.sceneBounds) {
       this.world.removeChild(this.sceneBounds);
       this.sceneBounds.destroy();
     }
 
-    const liveCanvasWidth = this.app.renderer.width;
-    if (this.canonicalCanvasWidth === null && liveCanvasWidth > 0) {
-      this.canonicalCanvasWidth = liveCanvasWidth;
-    }
-    const canvasWidth = this.canonicalCanvasWidth || liveCanvasWidth;
-
-    const canvasHeight = this.app.renderer.height;
-    const zoom = this.store.snapshot((s) => s.zoom);
-
-    if (this.aspectRatio === 'none') {
-      this.sceneWidth = canvasWidth / zoom;
-      this.sceneHeight = canvasHeight / zoom;
-      this.baseSceneWidth = canvasWidth;
-      this.baseSceneHeight = canvasHeight;
-    } else {
-      const ratio = this.aspectRatio === '16:9' ? 16 / 9 : 4 / 3;
-      if (canvasWidth / canvasHeight > ratio) {
-        this.sceneHeight = (canvasHeight * 0.9) / zoom;
-        this.sceneWidth = this.sceneHeight * ratio;
-        this.baseSceneHeight = canvasHeight * 0.9;
-        this.baseSceneWidth = this.baseSceneHeight * ratio;
-      } else {
-        this.sceneWidth = (canvasWidth * 0.9) / zoom;
-        this.sceneHeight = this.sceneWidth / ratio;
-        this.baseSceneWidth = canvasWidth * 0.9;
-        this.baseSceneHeight = this.baseSceneWidth / ratio;
-      }
-    }
-
-    // Сдвигаем сам контейнер world для центрирования
-    this.world.x = (canvasWidth / zoom - this.sceneWidth) / 2;
-    this.world.y = (canvasHeight / zoom - this.sceneHeight) / 2;
-
     // Рисуем рамку в локальных координатах (0,0) контейнера world
     const g = new Graphics();
-    g.setStrokeStyle({ width: 2 / zoom, color: 0xff6b6b, alpha: 0.8 });
+    g.setStrokeStyle({ width: 2 / viewScale, color: 0xff6b6b, alpha: 0.8 });
 
-    const dashLength = 10 / zoom;
-    const gapLength = 5 / zoom;
+    const dashLength = 10 / viewScale;
+    const gapLength = 5 / viewScale;
 
     for (let i = 0; i < this.sceneWidth; i += dashLength + gapLength) {
       const len = Math.min(dashLength, this.sceneWidth - i);

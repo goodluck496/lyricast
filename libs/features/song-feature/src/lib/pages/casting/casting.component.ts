@@ -38,6 +38,7 @@ import { APP_COMMON_ACTIONS } from '@lyri-cast/common-electron';
 import { sanitize } from 'quill/formats/link';
 import { DomSanitizer } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { combineLatest } from 'rxjs';
 
 @Component({
   selector: 'lyri-casting-page',
@@ -88,13 +89,15 @@ export class CastingComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnInit() {
+    combineLatest([this.castingPaused$, this.store.select(selectCastingProcess)])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(([paused, process]) => this.snowfall.setCastingPaused(paused || !process));
     this.castingPaused$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
       this.showingContent.set(!value);
       this.displayAppearance.set(!value ? this.appearance() : DEFAULT_CASTING_APPEARANCE);
 
-      this.snowfall.setCastingPaused(value);
 
       this.clearHideContentTimeout();
       this.hideContentTimeoutId = setTimeout(() => {

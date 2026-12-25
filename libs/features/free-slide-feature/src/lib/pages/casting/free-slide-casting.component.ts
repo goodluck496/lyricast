@@ -15,12 +15,9 @@ import {
 
 import { Store } from '@ngrx/store';
 import {
+  selectFreeSlideCastingFrame,
   selectFreeSlideCastingPaused,
-  selectFreeSlideCastingProcess,
   selectFreeSlideCastingStarted,
-  selectFreeSlideNavigateState,
-  selectGlobalTransition,
-  selectSlideTransitions,
 } from '@lyri-cast/free-slide-store';
 import {
   AppActions,
@@ -50,6 +47,7 @@ import {
   TextFitService,
 } from '@lyri-cast/form';
 import { SlideTransitionService } from '../../services/slide-transition.service';
+import { MEDIA_CONTROL_EVENT, MEDIA_ERROR_EVENT, NativeMediaCastingService } from '../../services/native-media-casting.service';
 import { YOUTUBE_CONTROL_EVENT, YoutubeCastingService } from '../../services/youtube-casting.service';
 
 @Component({
@@ -65,6 +63,7 @@ import { YOUTUBE_CONTROL_EVENT, YoutubeCastingService } from '../../services/you
     EditorUtilsService,
     SlideTransitionService,
     YoutubeCastingService,
+    NativeMediaCastingService,
     { provide: EDITOR_CONFIG, useValue: DEFAULT_CONFIG },
   ],
 })
@@ -81,6 +80,7 @@ export class FreeSlideCastingComponent
   private readonly textFit = inject(TextFitService);
   private readonly transitionService = inject(SlideTransitionService);
   private readonly youtube = inject(YoutubeCastingService);
+  private readonly nativeMedia = inject(NativeMediaCastingService);
   private readonly snowfall = inject(SnowfallManager);
 
   @ViewChild('pixiHost', { static: true })
@@ -91,6 +91,7 @@ export class FreeSlideCastingComponent
   private app!: Application;
   private scene!: Container;
   private previousScene: Container | null = null; // предыдущая сцена для переходов
+  private renderedContent = '';
   private currentSlideId = ''; // ID текущего слайда
   private isTransitioning = false; // флаг выполняющегося перехода
   private previousSlideAssetIds: Set<string> = new Set();
@@ -98,7 +99,9 @@ export class FreeSlideCastingComponent
   private pendingRender: { slide: Slide; transition: SlideTransition } | null =
     null;
 
-  hideContent = signal(false);
+  private castingActive = false;
+  private requestedSlideId = '';
+  hideContent = signal(true);
 
   private isUUID(str: string): boolean {
     return /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
@@ -107,7 +110,11 @@ export class FreeSlideCastingComponent
   }
 
   ngOnInit() {
+    this.nativeMedia.errors$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(error => {
+      this.bridge.send(MEDIA_ERROR_EVENT, error);
+    });
     this.bridge.queueEvents.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((message) => {
+      if (message?.event === MEDIA_CONTROL_EVENT && this.castingActive) this.nativeMedia.receive(message.payload);
       if (message?.event === YOUTUBE_CONTROL_EVENT && !this.hideContent()) {
         this.youtube.receive(message.payload, this.currentSlideId);
       }
@@ -116,65 +123,31 @@ export class FreeSlideCastingComponent
       .select(selectFreeSlideCastingStarted)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((isCasting) => {
-        this.hideContent.set(!isCasting);
-        if (!isCasting) this.youtube.pauseAll();
+        if (!isCasting) { this.youtube.pauseAll(); this.nativeMedia.pauseAll(); }
       });
 
-    // Unified stream to determine which slide to render
-    combineLatest([
-      this.store.select(selectFreeSlideCastingProcess),
-      this.store.select(selectFreeSlideNavigateState),
-      this.store.select(selectGlobalTransition),
-      this.store.select(selectSlideTransitions),
-    ])
-      .pipe(
-        filter(([process]) => !!process),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe(([process, navigate, globalTransition, slideTransitions]) => {
-        console.log('[Casting] Stream update', {
-          hasProcess: !!process,
-          hasNavigate: !!navigate,
-          navigateSlideId: navigate?.slide?.id,
-          globalTransition: globalTransition,
-          slideTransitionsSize: slideTransitions.size,
-        });
-
-        let slideToRender: Slide | undefined;
-
-        if (navigate?.slide && process) {
-          // If navigation has occurred, always prefer the slide from the casting process,
-          // which is updated by liveUpdateSlide reducer. Fallback to navigate.slide only
-          // if for some reason the slide is missing from the process.
-          const foundSlide = process.slides.find(
-            (s) => s.id === navigate.slide.id
-          );
-
-          slideToRender = foundSlide || navigate.slide;
-        } else if (process) {
-          // Otherwise, use the initial slide from the process
-          slideToRender = process.slides[process.fromIndex];
+    this.store.select(selectFreeSlideCastingFrame)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((frame) => {
+        if (!frame) {
+          this.renderVersion++;
+          this.pendingRender = null;
+          this.renderedContent = '';
+          this.requestedSlideId = '';
+          this.hideContent.set(true);
+          this.nativeMedia.clear();
+          this.youtube.clear();
+          return;
         }
-
-        if (slideToRender) {
-          // Используем индивидуальный переход слайда, если он есть, иначе глобальный
-          const transition =
-            slideTransitions.get(slideToRender.id) || globalTransition;
-          console.log('[Casting] Rendering slide with transition', {
-            slideId: slideToRender.id,
-            transitionType: transition.type,
-            hasIndividualTransition: slideTransitions.has(slideToRender.id),
-          });
-          this.renderSlideWithTransition(slideToRender, transition);
-        }
+        this.requestedSlideId = frame.slide.id;
+        void this.renderSlideWithTransition(frame.slide, frame.transition);
       });
 
     this.store
       .select(selectFreeSlideCastingPaused)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((paused) => {
-        this.hideContent.set(paused);
-        if (paused) this.youtube.pauseAll();
+        if (paused) { this.youtube.pauseAll(); this.nativeMedia.pauseAll(); }
       });
 
     combineLatest([
@@ -183,6 +156,8 @@ export class FreeSlideCastingComponent
     ])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([started, paused]) => {
+        this.castingActive = started && !paused;
+        this.hideContent.set(!this.castingActive || !this.renderedContent || this.currentSlideId !== this.requestedSlideId);
         this.snowfall.setCastingPaused(!started || paused);
       });
 
@@ -208,7 +183,10 @@ export class FreeSlideCastingComponent
   }
 
   ngOnDestroy(): void {
+    this.renderVersion++;
+    this.pendingRender = null;
     this.snowfall.setCastingPaused(false);
+    this.nativeMedia.clear();
     this.youtube.clear();
     if (this.previousScene) {
       this.previousScene.destroy({ children: true });
@@ -226,21 +204,9 @@ export class FreeSlideCastingComponent
 
       this.app.renderer.resize(newWidth, newHeight);
 
-      this.store
-        .select(selectFreeSlideCastingProcess)
-        .pipe(filterEmpty(), take(1))
-        .subscribe((process) => {
-          this.store
-            .select(selectFreeSlideNavigateState)
-            .pipe(take(1))
-            .subscribe((navigate) => {
-              const slideIndex = navigate?.index ?? process.fromIndex;
-              const slide = process.slides[slideIndex];
-              if (slide) {
-                this.renderSlide(slide);
-              }
-            });
-        });
+      this.store.select(selectFreeSlideCastingFrame).pipe(take(1)).subscribe(frame => {
+        if (frame) void this.renderSlide(frame.slide);
+      });
     }
   }
 
@@ -278,11 +244,15 @@ export class FreeSlideCastingComponent
 
     // Если уже выполняется переход, пропускаем новый запрос, но запоминаем его
     if (this.isTransitioning) {
+      this.renderVersion++;
+      this.nativeMedia.prepare(slide.id);
       console.log('[Casting] Transition already in progress, queuing');
       this.pendingRender = { slide, transition };
       return;
     }
 
+    if (this.currentSlideId === slide.id && this.renderedContent === slide.content && this.previousScene) return;
+    this.nativeMedia.prepare(slide.id);
     const sameSlide = this.currentSlideId === slide.id && this.previousScene;
 
     this.isTransitioning = true;
@@ -330,7 +300,9 @@ export class FreeSlideCastingComponent
       // Обновляем текущие значения
       this.previousScene = newScene;
       this.currentSlideId = slide.id;
+      this.renderedContent = slide.content;
       this.scene = newScene;
+      this.hideContent.set(!this.castingActive || this.currentSlideId !== this.requestedSlideId);
 
       console.log('[Casting] Slide render completed successfully');
     } catch (error) {
@@ -411,6 +383,7 @@ export class FreeSlideCastingComponent
       const iframeNodes: SerializedIframeNode[] = [];
 
       for (const nodeData of data.nodes) {
+        if (nodeData.type === 'video') continue;
         if (nodeData.type === 'iframe') {
           iframeNodes.push(nodeData as SerializedIframeNode);
           continue;
@@ -463,6 +436,10 @@ export class FreeSlideCastingComponent
         this.renderer.appendChild(this.domOverlayRef.nativeElement, iframe);
       }
 
+      await this.nativeMedia.attach(data, this.domOverlayRef.nativeElement, slide.id,
+        scaleFactor, scene.x, scene.y);
+      if (isStale()) return null;
+      if (!this.castingActive) this.nativeMedia.pauseAll();
       return scene;
     } catch (e) {
       console.error('[Casting] Failed to create slide scene:', e);
@@ -495,6 +472,7 @@ export class FreeSlideCastingComponent
   }
 
   private async renderSlide(slide: Slide) {
+    this.nativeMedia.prepare(slide.id);
     // Версионный токен для отмены конкурирующих рендеров (live-sync может прислать несколько событий подряд)
     const currentVersion = ++this.renderVersion;
     const isStale = () => currentVersion !== this.renderVersion;
@@ -560,6 +538,7 @@ export class FreeSlideCastingComponent
       const iframeNodes: SerializedIframeNode[] = [];
 
       for (const nodeData of data.nodes) {
+        if (nodeData.type === 'video') continue;
         if (nodeData.type === 'iframe') {
           iframeNodes.push(nodeData as SerializedIframeNode);
           continue;
@@ -608,6 +587,9 @@ export class FreeSlideCastingComponent
         this.renderer.setStyle(iframe, 'border', 'none');
         this.renderer.appendChild(this.domOverlayRef.nativeElement, iframe);
       }
+      await this.nativeMedia.attach(data, this.domOverlayRef.nativeElement, slide.id,
+        scaleFactor, this.scene.x, this.scene.y);
+      if (!this.castingActive) this.nativeMedia.pauseAll();
     } catch (e) {
       console.error('[Casting] Failed to render slide content:', e);
     }

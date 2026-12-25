@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   inject,
+  signal,
   viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -61,7 +62,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SplitButtonModule } from 'primeng/splitbutton';
 import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { YOUTUBE_CONTROL_EVENT, YoutubeCommand, youtubeNodes } from '../../services/youtube-casting.service';
+import { MEDIA_CONTROL_EVENT, MEDIA_ERROR_EVENT, isMediaPlaybackError, slideMediaControls } from '../../services/native-media-casting.service';
+import { YOUTUBE_CONTROL_EVENT, YoutubeCommand } from '../../services/youtube-casting.service';
 
 @Component({
   selector: 'lyri-free-slide-sidebar',
@@ -92,6 +94,15 @@ export class FreeSlideSidebarComponent {
   private readonly settingsSrv = inject(SettingsService);
   private readonly bridge = inject(BridgeService);
   private applyingLoadedSettings = false;
+  readonly mediaErrors = signal<Record<string, string>>({});
+
+  constructor() {
+    this.bridge.queueEvents.pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event?.event !== MEDIA_ERROR_EVENT || !isMediaPlaybackError(event.payload)) return;
+      const error = event.payload;
+      this.mediaErrors.update(errors => ({ ...errors, [error.slideId + ':' + error.nodeId]: error.message }));
+    });
+  }
 
   slideTransitionEditor = viewChild(SlideTransitionEditorComponent);
 
@@ -111,15 +122,22 @@ export class FreeSlideSidebarComponent {
       ? process.slides.find(({ id }) => id === navigate.slide.id) ?? navigate.slide
       : process.slides[process.fromIndex];
     if (!slide) return null;
-    const videos = youtubeNodes(slide);
+    const videos = slideMediaControls(slide);
     return videos.length ? { slideId: slide.id, videos } : null;
   }));
   castingIsFrozen$ = this.store.select(selectFreeSlideCastingFrozen);
   liveSyncEnabled$ = this.slideService.liveSyncEnabled$.asObservable();
   isOpeningWindow = new BehaviorSubject<boolean>(false);
 
-  controlYoutube(slideId: string, nodeId: string, command: YoutubeCommand): void {
-    this.bridge.send(YOUTUBE_CONTROL_EVENT, { slideId, nodeId, command });
+  controlMedia(slideId: string, nodeId: string, command: YoutubeCommand, youtube: boolean): void {
+    if (command === 'play') {
+      this.mediaErrors.update(errors => {
+        const next = { ...errors };
+        delete next[slideId + ':' + nodeId];
+        return next;
+      });
+    }
+    this.bridge.send(youtube ? YOUTUBE_CONTROL_EVENT : MEDIA_CONTROL_EVENT, { slideId, nodeId, command });
   }
 
   closeMenuItems$: Observable<MenuItem[]> = combineLatest([

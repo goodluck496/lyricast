@@ -1,11 +1,33 @@
 import SquirrelEvents from './app/events/squirrel.events';
 import ElectronEvents from './app/events/electron.events';
 import UpdateEvents from './app/events/update.events';
-import { app, BrowserWindow, protocol } from 'electron';
+import { app, BrowserWindow, dialog, protocol } from 'electron';
 import App from './app/app';
+import { reportFatalStartupError } from './app/startup-error';
 
 export default class Main {
   static initialize() {
+    process.on('uncaughtException', (error) => {
+      let userDataPath: string | undefined;
+      try {
+        userDataPath = app.getPath('userData');
+      } catch {
+        userDataPath = undefined;
+      }
+      reportFatalStartupError({
+        title: 'LyriCast — критическая ошибка',
+        summary: 'Неперехваченная ошибка в главном процессе Electron.',
+        error,
+        userDataPath,
+        showErrorBox: (title, content) => dialog.showErrorBox(title, content),
+      });
+      app.exit(1);
+    });
+
+    process.on('unhandledRejection', (reason) => {
+      console.error('[Main] Unhandled promise rejection:', reason);
+    });
+
     if (process.env.LYRICAST_USER_DATA_PATH) {
       app.setPath('userData', process.env.LYRICAST_USER_DATA_PATH);
     }

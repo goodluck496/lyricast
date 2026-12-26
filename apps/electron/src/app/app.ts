@@ -2,6 +2,7 @@ import {
   app,
   BrowserWindow,
   BrowserWindowConstructorOptions,
+  dialog,
   screen,
   session,
   shell,
@@ -30,6 +31,7 @@ import { migrateUserDataFromOldLocations } from './user-data-migration';
 import * as fs from 'fs';
 import { NdiBroadcasterService } from './ndi/ndi.service';
 import { configureMainWindowChrome } from './main-window-chrome';
+import { reportFatalStartupError } from './startup-error';
 
 export const DEFAULT_WEB_PREF = {
   contextIsolation: true,
@@ -308,125 +310,153 @@ export default class App {
   }
 
   private static async onReady() {
-    // Configure all important paths and environment variables in one place
-    configureAppPathsEnv();
-    // console.log('process.env', process.env);
-
-    // Гарантируем наличие распакованных переводов Библии в user-assets
-    await ensureBiblesUnpacked();
-
-    // One-time migration from old resources-based locations to userData
-    await migrateUserDataFromOldLocations();
-
-    await runDatabaseMigrations();
-
-    const shouldStartFileServer =
-      App.application.isPackaged ||
-      process.env.LYRICAST_SERVE_STATIC === '1' ||
-      process.env.LYRICAST_E2E === '1';
-
-    if (shouldStartFileServer) {
+    const safeUserDataPath = (() => {
       try {
-        const { server, port } = await startFileServer();
-        App.fileServer = server;
-        App.fileServerPort = port;
-      } catch (e) {
-        console.error('[FileServer] Failed to start file server', e);
-        // Optional: Add error handling, like showing a dialog to the user
-        App.application.quit();
-        return;
+        return app.getPath('userData');
+      } catch {
+        return undefined;
       }
-    }
-
-    // Clear YouTube cookies as a potential fix for embed errors
-    const clearYouTubeCookies = async () => {
-      const youtubeDomains = [
-        'https://youtube.com',
-        'https://www.youtube-nocookie.com',
-      ];
-      const ses = session.defaultSession;
-
-      for (const domain of youtubeDomains) {
-        try {
-          const cookies = await ses.cookies.get({ url: domain });
-          for (const cookie of cookies) {
-            await ses.cookies.remove(domain, cookie.name);
-          }
-          console.log(
-            `[CookieClear] Cleared ${cookies.length} cookies for ${domain}`
-          );
-        } catch (error) {
-          console.error(
-            `[CookieClear] Failed to clear cookies for ${domain}`,
-            error
-          );
-        }
-      }
-    };
-    await clearYouTubeCookies();
-
-    const isDev = !app.isPackaged;
-    const isE2E = process.env.LYRICAST_E2E === '1';
-
-    const defaultTimeout = isE2E ? 15000 : 5000;
-    const workersReadyTimeout = process.env.WORKERS_READY_TIMEOUT_MS
-      ? parseInt(process.env.WORKERS_READY_TIMEOUT_MS, 10)
-      : defaultTimeout;
+    })();
 
     try {
-      App.workers = new WorkersRegistry(
-        WORKER_SPECS.map((spec) => ({
-          ...spec,
-          devWatch: isDev && !isE2E,
-        }))
-      );
-      registerSvcProtocol(App.workers);
-      await App.workers.waitAllReady(workersReadyTimeout);
-      console.log('workers are ready!!!');
+      // Configure all important paths and environment variables in one place
+      configureAppPathsEnv();
+      // console.log('process.env', process.env);
+
+      // Гарантируем наличие распакованных переводов Библии в user-assets
+      await ensureBiblesUnpacked();
+
+      // One-time migration from old resources-based locations to userData
+      await migrateUserDataFromOldLocations();
+
+      await runDatabaseMigrations();
+
+      const shouldStartFileServer =
+        App.application.isPackaged ||
+        process.env.LYRICAST_SERVE_STATIC === '1' ||
+        process.env.LYRICAST_E2E === '1';
+
+      if (shouldStartFileServer) {
+        try {
+          const { server, port } = await startFileServer();
+          App.fileServer = server;
+          App.fileServerPort = port;
+        } catch (e) {
+          reportFatalStartupError({
+            title: 'LyriCast — ошибка запуска',
+            summary: 'Не удалось запустить локальный файловый сервер.',
+            error: e,
+            userDataPath: safeUserDataPath,
+            showErrorBox: (title, content) => dialog.showErrorBox(title, content),
+          });
+          App.application.exit(1);
+          return;
+        }
+      }
+
+      // Clear YouTube cookies as a potential fix for embed errors
+      const clearYouTubeCookies = async () => {
+        const youtubeDomains = [
+          'https://youtube.com',
+          'https://www.youtube-nocookie.com',
+        ];
+        const ses = session.defaultSession;
+
+        for (const domain of youtubeDomains) {
+          try {
+            const cookies = await ses.cookies.get({ url: domain });
+            for (const cookie of cookies) {
+              await ses.cookies.remove(domain, cookie.name);
+            }
+            console.log(
+              `[CookieClear] Cleared ${cookies.length} cookies for ${domain}`
+            );
+          } catch (error) {
+            console.error(
+              `[CookieClear] Failed to clear cookies for ${domain}`,
+              error
+            );
+          }
+        }
+      };
+      await clearYouTubeCookies();
+
+      const isDev = !app.isPackaged;
+      const isE2E = process.env.LYRICAST_E2E === '1';
+
+      const defaultTimeout = isE2E ? 15000 : 30000;
+      const workersReadyTimeout = process.env.WORKERS_READY_TIMEOUT_MS
+        ? parseInt(process.env.WORKERS_READY_TIMEOUT_MS, 10)
+        : defaultTimeout;
+
+      try {
+        App.workers = new WorkersRegistry(
+          WORKER_SPECS.map((spec) => ({
+            ...spec,
+            devWatch: isDev && !isE2E,
+          }))
+        );
+        registerSvcProtocol(App.workers);
+        await App.workers.waitAllReady(workersReadyTimeout);
+        console.log('workers are ready!!!');
+      } catch (error) {
+        reportFatalStartupError({
+          title: 'LyriCast — ошибка запуска',
+          summary: `LYRICAST_WORKERS_START_FAILED Не удалось запустить воркеры Electron (таймаут ${workersReadyTimeout} мс).`,
+          error,
+          userDataPath: safeUserDataPath,
+          showErrorBox: (title, content) => dialog.showErrorBox(title, content),
+        });
+        App.workers?.disposeAll();
+        App.fileServer?.close();
+        App.application.exit(1);
+        return;
+      }
+
+      // This method will be called when Electron has finished
+      // initialization and is ready to create browser windows.
+      // Some APIs can only be used after this event occurs.
+      if (rendererAppName) {
+        App.initMainWindow();
+        App.loadWindow(AppWindowTypes.MAIN);
+
+        // Autostart configured NDI streams
+        setTimeout(async () => {
+          try {
+            const settingsFile = join(app.getPath('userData'), 'settings.json');
+            if (fs.existsSync(settingsFile)) {
+              const raw = await fs.promises.readFile(settingsFile, 'utf-8');
+              const parsed = JSON.parse(raw);
+              if (parsed && Array.isArray(parsed.channels)) {
+                await NdiBroadcasterService.getInstance().bootstrapAutostartStreams(
+                  parsed.channels
+                );
+              }
+            }
+          } catch (e) {
+            console.warn('[NDI] Failed to bootstrap autostart streams', e);
+          }
+        }, 1500);
+      }
+
+      // (опционально) лог/метрики
+      App.workers.on('worker:ready', (e) => console.log('[worker-ready]', e));
+      App.workers.on('worker:reready', (e) => console.log('[worker-reready]', e));
+      App.workers.on('worker:exit', (e) => console.warn('[worker-exit]', e));
+      App.workers.on('worker:error', (e) => console.error('[worker-error]', e));
+      App.workers.on('worker:event', (e) => console.log('[worker-event]', e));
     } catch (error) {
-      console.error(
-        'LYRICAST_WORKERS_START_FAILED Не удалось запустить воркеры Electron.',
-        error
-      );
+      reportFatalStartupError({
+        title: 'LyriCast — критическая ошибка запуска',
+        summary: 'Произошла непредвиденная ошибка при инициализации приложения.',
+        error,
+        userDataPath: safeUserDataPath,
+        showErrorBox: (title, content) => dialog.showErrorBox(title, content),
+      });
       App.workers?.disposeAll();
       App.fileServer?.close();
       App.application.exit(1);
-      return;
     }
-
-
-    // This method will be called when Electron has finished
-    // initialization and is ready to create browser windows.
-    // Some APIs can only be used after this event occurs.
-    if (rendererAppName) {
-      App.initMainWindow();
-      App.loadWindow(AppWindowTypes.MAIN);
-
-      // Autostart configured NDI streams
-      setTimeout(async () => {
-        try {
-          const settingsFile = join(app.getPath('userData'), 'settings.json');
-          if (fs.existsSync(settingsFile)) {
-            const raw = await fs.promises.readFile(settingsFile, 'utf-8');
-            const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.channels)) {
-              await NdiBroadcasterService.getInstance().bootstrapAutostartStreams(
-                parsed.channels
-              );
-            }
-          }
-        } catch (e) {
-          console.warn('[NDI] Failed to bootstrap autostart streams', e);
-        }
-      }, 1500);
-    }
-
-    // (опционально) лог/метрики
-    App.workers.on('worker:ready', (e) => console.log('[worker-ready]', e));
-    App.workers.on('worker:reready', (e) => console.log('[worker-reready]', e));
-    App.workers.on('worker:exit', (e) => console.warn('[worker-exit]', e));
-    App.workers.on('worker:error', (e) => console.error('[worker-error]', e));
-    App.workers.on('worker:event', (e) => console.log('[worker-event]', e));
   }
 
   private static onActivate() {

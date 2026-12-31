@@ -38,7 +38,7 @@ const actionsMap: Record<string, (eventData: EventData) => Action> = {
 };
 
 @Injectable()
-@BridgeProcessForEffectsDecorator(actionsMap, Pages.BIBLE_FEATURE)
+@BridgeProcessForEffectsDecorator(actionsMap, [Pages.BIBLE_FEATURE, '/stage-display'])
 export class BibleCastingPageEffects implements BaseEffectsWithBridgeInterface {
   store = inject<Store<BibleState>>(Store);
   bridge = inject(BridgeService);

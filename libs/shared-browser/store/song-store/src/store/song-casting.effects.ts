@@ -30,7 +30,7 @@ const actionsMap: Record<string, (eventData: EventData) => Action> = {
 };
 
 @Injectable()
-@BridgeProcessForEffectsDecorator(actionsMap, () => `${inject(SONG_RENDERER_CONFIG).castingFeaturePath}/${Pages.CASTING}`)
+@BridgeProcessForEffectsDecorator(actionsMap, () => [`${inject(SONG_RENDERER_CONFIG).castingFeaturePath}/${Pages.CASTING}`, '/stage-display'])
 export class SongForCastingEffects implements BaseEffectsWithBridgeInterface {
   actions$ = inject(Actions);
   store = inject(Store<SongPageState>);

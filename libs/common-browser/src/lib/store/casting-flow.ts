@@ -145,35 +145,16 @@ function createOpenCastingEffect<State>({
       withLatestFrom(store.select(selectOpenedWindow), castingFrozen$),
       switchMap(([, windowData, frozen]) => from(settingsSrv?.init() ?? Promise.resolve()).pipe(
         switchMap(() => {
+          if (settingsSrv) {
+            return frozen ? EMPTY : of(openPageAction(castingPath) as Action);
+          }
+
           if (windowData) {
             if (frozen) {
               return EMPTY;
             }
 
             return of(openPageAction(castingPath) as Action);
-          }
-
-          const activeChannels = settingsSrv?.getActiveChannels() || [];
-          const allChannels = settingsSrv?.getChannels() || [];
-          const ndiChannels = activeChannels.filter((channel) => channel.targetType === 'ndi');
-          const ndiStarts = ndiChannels.map((channel) =>
-            settingsSrv?.startNdiChannel(channel, castingPath.path)
-          );
-
-          const mainChannel = allChannels.find((c) => c.id === 'main');
-          const shouldOpenMainPhysicalWindow = mainChannel
-            ? mainChannel.enabled && (mainChannel.targetType === 'display' || mainChannel.targetType === 'emulated')
-            : true;
-
-          if (!shouldOpenMainPhysicalWindow) {
-            return from(Promise.all(ndiStarts)).pipe(
-              filter((started) => started.some((ok, index) => ok && ndiChannels[index]?.role === 'main')),
-              tap(() => store.dispatch(AppActions.setProcId({
-                procId: -1,
-                pageType: AppWindowTypes.CASTING,
-              }))),
-              map(() => openPageAction(castingPath) as Action)
-            );
           }
 
           return getDisplayForCasting().pipe(
@@ -245,8 +226,17 @@ export function createCastingFlow<State>(options: CastingFlowOptions<State>) {
   const onOpenPage$ = createEffect(() =>
     actions$.pipe(
       ofType(openPageAction),
-      tap((data) => {
+      switchMap((data) => {
+        if (options.settingsSrv) {
+          return from(options.settingsSrv.openActiveCastingWindows({
+            featurePath: [...options.featureName.split('/').filter(Boolean), 'casting'],
+            onMainWindowProcId: (procId) => store.dispatch(AppActions.setProcId({
+              procId, pageType: AppWindowTypes.CASTING,
+            })),
+          }));
+        }
         bridge.send(APP_COMMON_ACTIONS.openPage, data);
+        return of(undefined);
       }),
       map(() => ({ type: '[CastingFlow] openPage sent' }))
     )

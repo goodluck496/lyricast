@@ -13,19 +13,17 @@ describe('First Pixi NDI launch', () => {
     const events = new BehaviorSubject<EventData | null>(null);
     const actions = new Subject<Action>();
     const send = jest.fn();
-    const startNdiChannel = jest.fn().mockResolvedValue(true);
-    const channel = { id: 'main', role: 'main', enabled: true, targetType: 'ndi' };
-    let initialized = !delayedSettings;
+    const openActiveCastingWindows = jest.fn().mockResolvedValue(undefined);
     let finishInitialization = () => {};
     const initialization = delayedSettings ? new Promise<void>(resolve => {
-      finishInitialization = () => { initialized = true; resolve(); };
+      finishInitialization = resolve;
     }) : Promise.resolve();
     TestBed.configureTestingModule({ providers: [
       provideMockStore({ initialState: { process: { id: 'first-song' }, opened: null } }),
       { provide: BridgeService, useValue: { queueEvents: events, send } },
       { provide: SettingsService, useValue: {
         init: () => initialization,
-        getActiveChannels: () => initialized ? [channel] : [], getChannels: () => initialized ? [channel] : [], startNdiChannel,
+        openActiveCastingWindows,
       } },
       { provide: WindowService, useValue: { electronContext: { openWindow: jest.fn() } } },
     ] });
@@ -52,18 +50,18 @@ describe('First Pixi NDI launch', () => {
       actions.next(open());
       if (delayedSettings) {
         await Promise.resolve();
-        expect(startNdiChannel).not.toHaveBeenCalled();
+        expect(openActiveCastingWindows).not.toHaveBeenCalled();
         finishInitialization();
       }
       await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
-      expect(startNdiChannel).toHaveBeenCalledTimes(1);
-      const path = startNdiChannel.mock.calls[0][1];
+      expect(openActiveCastingWindows).toHaveBeenCalledTimes(1);
+      const path = openActiveCastingWindows.mock.calls[0][0].featurePath;
       expect(path).toEqual(['songs-feature', 'pixi', 'casting']);
       expect(path.map(encodeURIComponent).join('/')).toBe('songs-feature/pixi/casting');
-      expect(send).toHaveBeenCalledWith(APP_COMMON_ACTIONS.openPage, expect.objectContaining({ path }));
+      expect(send).not.toHaveBeenCalledWith(APP_COMMON_ACTIONS.openPage, expect.anything());
       events.next({ event: APP_COMMON_ACTIONS.openedPage, payload: { state: 'after-view-init', page: 'casting' } });
       expect(send).toHaveBeenCalledWith('start', expect.objectContaining({ id: 'first-song' }));
-      expect(startNdiChannel).toHaveBeenCalledTimes(1);
+      expect(openActiveCastingWindows).toHaveBeenCalledTimes(1);
     } finally { subscriptions.forEach(subscription => subscription.unsubscribe()); }
   });
 });

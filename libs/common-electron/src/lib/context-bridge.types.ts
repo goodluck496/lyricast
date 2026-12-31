@@ -39,6 +39,7 @@ export type OpenWindowArgs = BrowserWindowConstructorOptions & {
   display?: AppDisplay;
   channelId?: string;
   emulated?: boolean;
+  initialPage?: { path: string[]; queryParams?: Record<string, string> };
 };
 
 export type CloseWindowArgs = {

@@ -177,55 +177,53 @@ export class SettingsService {
     featurePath: string[];
     onMainWindowProcId?: (procId: number) => void;
   }): Promise<void> {
-    const activeChannels = this.getActiveChannels();
+    await this.init();
+    await this.loadDisplays();
     const isEmulatedGlobal = this.getEmulationMode();
 
-    for (const channel of activeChannels) {
-      if (!channel.enabled) continue;
-      const targetDisplay =
-        this.getDisplayById(channel.displayId) || this.displays[0];
-      const isEmulated = isEmulatedGlobal || channel.targetType === 'emulated';
-
-      if (
-        channel.targetType === 'display' ||
-        channel.targetType === 'emulated'
-      ) {
-        const procId = await this.winSrv.electronContext.openWindow({
-          ...DEFAULT_CASTING_PAGE_CONFIG,
-          display: targetDisplay,
-          title: channel.name,
-          channelId: channel.id,
-          emulated: isEmulated,
-          type: AppWindowTypes.CASTING,
-        });
-
-        if (channel.id === 'main' && options.onMainWindowProcId) {
-          options.onMainWindowProcId(procId);
-        }
-
-        let path: string[] = options.featurePath;
-        let queryParams: Record<string, string> | undefined = undefined;
-
-        if (channel.role === 'stage') {
-          path = ['stage-display'];
-        } else if (channel.role === 'secondary_bible') {
-          path = options.featurePath;
-          queryParams = { role: 'secondary_bible' };
-        } else if (channel.role === 'lower_third') {
-          path = ['obs', channel.id];
-        }
-
-        await this.winSrv.electronContext.send({
-          event: APP_COMMON_ACTIONS.openPage,
-          payload: { path, queryParams },
-          targetChannelId: channel.id,
-        });
-      } else if (channel.targetType === 'ndi') {
+    for (const channel of this.getActiveChannels()) {
+      if (channel.targetType === 'ndi') {
         const started = await this.startNdiChannel(channel, options.featurePath);
-        if (started && channel.id === 'main') {
-          options.onMainWindowProcId?.(-1);
+        if (started && channel.role === 'main') {
+          this.winSrv.electronContext.send({
+            event: APP_COMMON_ACTIONS.openPage,
+            payload: { path: options.featurePath },
+            targetChannelId: channel.id,
+          });
         }
+        if (started && channel.id === 'main') options.onMainWindowProcId?.(-1);
+        continue;
       }
+      if (channel.targetType !== 'display' && channel.targetType !== 'emulated') continue;
+
+      const isEmulated = isEmulatedGlobal || channel.targetType === 'emulated';
+      const targetDisplay = this.getDisplayById(channel.displayId)
+        ?? (channel.displayId === undefined ? this.displayForCasting$.value ?? undefined : undefined);
+      // Keep disconnected assignments: never send another channel to the operator screen.
+      if (!targetDisplay && !isEmulated) continue;
+
+      let path = options.featurePath;
+      const queryParams: Record<string, string> = { channelId: channel.id };
+      if (channel.role === 'stage') {
+        path = ['stage-display'];
+      } else if (channel.role === 'secondary_bible') {
+        path = ['bible-feature', 'casting'];
+        queryParams['role'] = 'secondary_bible';
+      } else if (channel.role === 'lower_third') {
+        path = ['obs', channel.id];
+      }
+
+      const procId = await this.winSrv.electronContext.openWindow({
+        ...DEFAULT_CASTING_PAGE_CONFIG,
+        center: false,
+        display: targetDisplay,
+        title: channel.name,
+        channelId: channel.id,
+        emulated: isEmulated,
+        type: AppWindowTypes.CASTING,
+        initialPage: { path, queryParams },
+      });
+      if (channel.id === 'main') options.onMainWindowProcId?.(procId);
     }
   }
 

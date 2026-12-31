@@ -50,6 +50,16 @@ ipcMain.handle(
       const channelId = args.channelId || 'main';
       const existing = App.castingWindows.get(channelId);
       if (existing && !existing.isDestroyed()) {
+        if (!args.emulated && args.display) {
+          existing.setBounds(args.display.bounds);
+        }
+        if (args.initialPage) {
+          existing.webContents.send(ElectronCommonEvents.RECEIVE, JSON.stringify({
+            event: APP_COMMON_ACTIONS.openPage,
+            payload: args.initialPage,
+            targetChannelId: channelId,
+          }));
+        }
         existing.focus();
         return existing.webContents.getProcessId();
       }
@@ -85,6 +95,7 @@ ipcMain.handle(
           fullscreen: true,
           alwaysOnTop: true,
           ...args,
+          center: false,
           backgroundColor: '#000000',
           show: true,
           frame: false,
@@ -93,7 +104,7 @@ ipcMain.handle(
       }
 
       const win = App.createWindow(args.type, winOptions, channelId);
-      App.loadWindow(args.type, channelId);
+      App.loadWindow(args.type, channelId, args.initialPage);
 
       win.once(ElectronAppEvents.READY_TO_SHOW, () => {
         setTimeout(() => {
@@ -142,11 +153,17 @@ ipcMain.on('quit', (event, code) => {
 });
 
 ipcMain.handle(ElectronActionEvents.GET_WINDOW_TYPE, (event) => {
+  if (App.openedWindows[AppWindowTypes.MAIN]?.webContents.id === event.sender.id) {
+    return AppWindowTypes.MAIN;
+  }
+  if ([...App.castingWindows.values()].some(win => win.webContents.id === event.sender.id)) {
+    return AppWindowTypes.CASTING;
+  }
   return App.openedWindowTypesByProcess[event.processId];
 });
 
 ipcMain.handle('GET_WINDOW_CHANNEL', (event) => {
-  return App.castingWindowProcessIds.get(event.processId) || null;
+  return [...App.castingWindows.entries()].find(([, win]) => win.webContents.id === event.sender.id)?.[0] ?? null;
 });
 
 ipcMain.handle(ElectronCommonEvents.SEND, (event, rawPayload) => {

@@ -10,6 +10,10 @@ import { MainComponentService, Pages } from '@lyri-cast/common-browser';
 import { Component, inject } from '@angular/core';
 import { SongsApiService } from '@lyri-cast/data-access-songs';
 import { catchError, map, of } from 'rxjs';
+import { provideState } from '@ngrx/store';
+import { provideEffects } from '@ngrx/effects';
+import { SongFeatureName, SongPageReducers, SongForCastingEffects } from '@lyri-cast/song-store';
+import { BibleFeatureName, BibleReducers, BibleCastingPageEffects } from '@lyri-cast/bible-store';
 
 @Component({
   standalone: true,
@@ -172,6 +176,11 @@ export const appRoutes: Route[] = [
 
   {
     path: 'stage-display',
+    providers: [
+      provideState(SongFeatureName, SongPageReducers),
+      provideState(BibleFeatureName, BibleReducers),
+      provideEffects(SongForCastingEffects, BibleCastingPageEffects),
+    ],
     loadComponent: () =>
       import('./pages/stage-display/stage-display.component').then(
         (c) => c.StageDisplayComponent

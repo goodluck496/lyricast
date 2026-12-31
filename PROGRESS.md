@@ -185,3 +185,14 @@
 - `I18nService` (`libs/common-browser/src/lib/services/i18n.service.ts`) — единый реактивный источник локали на Angular Signals (`language`, `dictionary`, `isReady`, `whenReady()`). Обновляет `document.documentElement.lang`, `PrimeNG.setTranslation()` и синхронизируется между окнами через событие `storage` без обратной записи.
 - Standalone `TranslatePipe` (`| translate`) в `libs/common-browser/src/lib/pipes/translate.pipe.ts` реагирует на смену языка для неизменного ключа, включая `OnPush`-компоненты.
 - Восстановление локали разделено на загрузку (`UserSettingsService.loadAndApplyAppearance()` с приоритетом Electron → `localStorage['lyricast.lang']` → `ru` и `I18nService.applyLoadedLanguage()`) и пользовательский выбор (`I18nService.setLanguage()` → `UserSettingsService.saveLanguage()`). Запоздавший ответ загрузки не перезаписывает явный выбор пользователя.
+
+
+# Исправление назначения каналов кастинга
+
+- Общий `createCastingFlow` открывает все включённые каналы через `SettingsService.openActiveCastingWindows`.
+- Физические окна получают начальный маршрут и роль через `OpenWindowArgs.initialPage`. Повторное открытие адресует переход конкретному окну. Это убирает зависимость от общего APP_INIT и широковещательного OPEN_PAGE.
+- При каждом запуске обновляется список дисплеев; недоступные назначения сохраняются без перенаправления на чужой экран. Окна не центрируются поверх заданных координат.
+- Маршрут суфлёра подключает состояния и принимающие эффекты песни и Библии. Декоратор bridge поддерживает несколько допустимых маршрутов.
+- Определение типа и канала окна в IPC использует отправителя webContents, чтобы не зависеть от смены процесса при загрузке страницы.
+- Проверки: tsc browser/electron --noEmit, 8 тестов (назначения каналов, hot-plug, физический выход + NDI, смена страницы NDI, приём данных суфлёром, первый запуск Pixi), git diff --check прошли.
+- Сборка не запускается. Физические HDMI/LAN-мониторы и внешний NDI-приёмник требуют проверки на оборудовании.

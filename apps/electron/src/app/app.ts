@@ -199,9 +199,15 @@ export default class App {
     return `http://localhost:${App.fileServerPort}`;
   }
 
-  public static loadWindow(windowType: AppWindowTypes, channelId?: string) {
+  public static loadWindow(windowType: AppWindowTypes, channelId?: string, initialPage?: { path: string[]; queryParams?: Record<string, string> }) {
     // load the index.html of the app.
     const urlObject = new URL(App.getBaseUrl());
+    if (initialPage) {
+      urlObject.pathname = '/' + initialPage.path.map(encodeURIComponent).join('/');
+      for (const [key, value] of Object.entries(initialPage.queryParams ?? {})) {
+        urlObject.searchParams.set(key, value);
+      }
+    }
 
     let openedWindow: Electron.BrowserWindow | null | undefined = null;
     if (windowType === AppWindowTypes.CASTING) {

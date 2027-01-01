@@ -82,7 +82,7 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
   secondaryLine = computed(() => this.secondaryContents()[0]?.text[0] ?? '');
   displayedLine = computed(() => {
     if (this.isSecondaryOnly()) {
-      return this.secondaryLine() || this.primaryLine();
+      return this.secondaryLine();
     }
     return this.primaryLine();
   });
@@ -141,14 +141,8 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
       .subscribe((params) => {
         const role = params.get('role');
         const channelId = params.get('channelId');
-        if (role === 'secondary_bible') {
-          this.isSecondaryOnly.set(true);
-        } else if (channelId) {
-          const ch = this.settingsSrv.getChannels().find((c) => c.id === channelId);
-          if (ch && ch.role === 'secondary_bible') {
-            this.isSecondaryOnly.set(true);
-          }
-        }
+        const channel = channelId ? this.settingsSrv.getChannels().find(c => c.id === channelId) : undefined;
+        this.isSecondaryOnly.set(role === 'secondary_bible' || channel?.role === 'secondary_bible');
       });
 
     if (
@@ -277,9 +271,6 @@ export class BibleCastingComponent implements OnInit, AfterViewInit, OnDestroy {
 
   navigateCastingHandler(payload: BiblePresentationNavigatePayload) {
     this.latestPresentationPayload = payload;
-    if (!this.deckRef) {
-      return;
-    }
 
     if (payload.range && payload.versesInRange?.length) {
       this.selectedRange.set(

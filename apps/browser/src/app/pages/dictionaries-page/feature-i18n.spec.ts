@@ -91,13 +91,13 @@ describe('Feature pages and shared messages i18n (LC-65)', () => {
 
     const stageFixture = TestBed.createComponent(StageDisplayComponent);
     stageFixture.detectChanges();
-    expect(stageFixture.nativeElement.textContent).toContain('ТЕКУЩИЙ СЛАЙД');
-    expect(stageFixture.nativeElement.textContent).toContain('Ожидание контента...');
+    expect(stageFixture.nativeElement.querySelector('main').getAttribute('aria-label')).toBe('ТЕКУЩИЙ СЛАЙД');
+    expect(stageFixture.nativeElement.querySelector('.stage-current').textContent).toBe('');
 
     await i18n.setLanguage('en');
     stageFixture.detectChanges();
-    expect(stageFixture.nativeElement.textContent).toContain('CURRENT SLIDE');
-    expect(stageFixture.nativeElement.textContent).toContain('Waiting for content...');
+    expect(stageFixture.nativeElement.querySelector('main').getAttribute('aria-label')).toBe('CURRENT SLIDE');
+    expect(stageFixture.nativeElement.querySelector('.stage-current').textContent).toBe('');
 
     const splashFixture = TestBed.createComponent(SplashScreenComponent);
     splashFixture.detectChanges();

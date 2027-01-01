@@ -1,0 +1,34 @@
+<div #viewport class="stage-viewport"><div #virtual class="stage-virtual">
+<div class="stage-container" [class.stage-container--blackout]="isBlackout()">
+  <header class="stage-header">
+    <div class="stage-header__left">
+      <span class="stage-badge">{{ 'common.casting.stageBadge' | translate }}</span>
+      <span class="stage-title">{{ headerTitle() }}</span>
+    </div>
+    <span class="stage-indicator">{{ slideIndicator() }}</span>
+    <time class="stage-clock">{{ clockTime() }}</time>
+  </header>
+
+  <main #body class="stage-body" [attr.aria-label]="'common.casting.currentSlideUpper' | translate">
+    @if (previousText().length) {
+      <div #outgoing class="stage-outgoing" aria-hidden="true">
+        <div class="stage-copy" [style.font-size.px]="previousFont()">{{ previousText().join('\n') }}</div>
+      </div>
+    }
+    @if (incomingText().length) {
+      <div #incoming class="stage-copy stage-incoming" aria-hidden="true">{{ incomingText().join('\n') }}</div>
+    }
+    <div #sheet class="stage-sheet" [style.visibility]="transitioning() ? 'hidden' : 'visible'">
+      <div #copy class="stage-copy stage-current">{{ currentText().join('\n') }}</div>
+      <section #preview class="stage-next" [attr.aria-label]="'common.casting.nextUpper' | translate">
+        <div class="stage-next__text">{{ nextText().join('\n') }}</div>
+      </section>
+    </div>
+  </main>
+
+  @if (operatorMessage()) {
+    <aside class="stage-alert-banner">{{ operatorMessage() }}</aside>
+  }
+</div>
+
+</div></div>

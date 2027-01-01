@@ -1,4 +1,5 @@
 import { LyricForCasting } from '@lyri-cast/entities';
+import { htmlToPlainText } from '@lyri-cast/common-browser';
 import {
   SongPresentationNavigatePayload,
   SongStartCastingPayload,
@@ -28,11 +29,7 @@ export function songFrame(
 }
 
 export function songHtmlToText(html: string): string {
-  const element = document.createElement('div');
-  element.innerHTML = html
-    .replace(/<br\s*\/?\s*>/gi, '\n')
-    .replace(/<\/(p|div)>/gi, '\n');
-  return (element.textContent ?? '').replace(/\u00a0/g, ' ').trim();
+  return htmlToPlainText(html);
 }
 
 /** Position in the actual split slide sequence, including repeated choruses. */

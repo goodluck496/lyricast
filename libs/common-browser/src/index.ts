@@ -19,3 +19,5 @@ export * from './lib/directives/lyri-fittext.directive';
 export * from './lib/song-renderer.config';
 export * from './lib/services/slide-transition.service';
 export * from './lib/helpers/media-source';
+export * from './lib/helpers/html-to-plain-text';
+export * from './lib/helpers/stage-content';

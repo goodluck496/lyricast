@@ -433,9 +433,10 @@ export default class App {
             if (fs.existsSync(settingsFile)) {
               const raw = await fs.promises.readFile(settingsFile, 'utf-8');
               const parsed = JSON.parse(raw);
-              if (parsed && Array.isArray(parsed.channels)) {
+              const channels = parsed?.outputChannels ?? parsed?.channels;
+              if (Array.isArray(channels)) {
                 await NdiBroadcasterService.getInstance().bootstrapAutostartStreams(
-                  parsed.channels
+                  channels
                 );
               }
             }

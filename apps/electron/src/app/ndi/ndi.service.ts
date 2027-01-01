@@ -1,11 +1,12 @@
 import { BrowserWindow, NativeImage, Session, WebContents, WebFrameMain } from 'electron';
 import App, { DEFAULT_WEB_PREF } from '../app';
 import {
-  ndiStreamConfig, ndiFps, NDI_RESOLUTIONS,
+  APP_COMMON_ACTIONS, outputChannelPage, ndiStreamConfig, ndiFps, NDI_RESOLUTIONS,
   NdiPreviewCursor, NdiPreviewFrame, NdiPreviewInput, NdiStreamConfig, OutputChannelConfig,
 } from '@lyri-cast/common-electron';
 import { NdiVideoOutput } from './ndi-video-output';
 import { NdiPreviewInputForwarder } from './ndi-preview-input';
+import { ElectronCommonEvents } from '../events/events.types';
 
 declare const __non_webpack_require__: any;
 
@@ -105,7 +106,12 @@ export class NdiBroadcasterService {
 
   public async startBroadcast(config: NdiStreamConfig): Promise<boolean> {
     const pending = this.pendingStarts.get(config.channelId);
-    if (pending) return pending;
+    if (pending) {
+      await pending;
+      // A manual cast can arrive while autostart is creating the same sender.
+      // Reconcile the latest route/config after creation, without losing the request.
+      return this.startBroadcast(config);
+    }
     const start = this.startOrReuseBroadcast(config);
     this.pendingStarts.set(config.channelId, start);
     try {
@@ -126,6 +132,7 @@ export class NdiBroadcasterService {
     }
 
     const existing = this.activeStreams.get(config.channelId);
+    const page = outputChannelPage({ id: config.channelId, role: config.role }, config.castingPath);
     if (existing?.active && !existing.offscreenWindow.isDestroyed() &&
       existing.config.streamName === config.streamName &&
       existing.config.role === config.role &&
@@ -135,6 +142,9 @@ export class NdiBroadcasterService {
       !!existing.config.hasAlpha === !!config.hasAlpha) {
       // OPEN_PAGE changes the song/Bible route without recreating the native sender.
       existing.config = config;
+      existing.offscreenWindow.webContents.send(ElectronCommonEvents.RECEIVE, JSON.stringify({
+        event: APP_COMMON_ACTIONS.openPage, payload: page, targetChannelId: config.channelId,
+      }));
       return true;
     }
     if (existing) {
@@ -187,17 +197,8 @@ export class NdiBroadcasterService {
 
       // Determine target route according to role
       const targetUrl = new URL(App.getBaseUrl());
-      targetUrl.pathname = '/bible-feature/casting';
-      targetUrl.searchParams.set('channelId', config.channelId);
-      if (config.role === 'main' && config.castingPath?.length) {
-        targetUrl.pathname = '/' + config.castingPath.map(encodeURIComponent).join('/');
-      } else if (config.role === 'stage') {
-        targetUrl.pathname = '/stage-display';
-      } else if (config.role === 'secondary_bible') {
-        targetUrl.searchParams.set('role', config.role);
-      } else if (config.role === 'lower_third') {
-        targetUrl.pathname = `/obs/${encodeURIComponent(config.channelId)}`;
-      }
+      targetUrl.pathname = '/' + page.path.map(encodeURIComponent).join('/');
+      for (const [key, value] of Object.entries(page.queryParams)) targetUrl.searchParams.set(key, value);
 
       offscreenWin.webContents.setFrameRate(fps);
 
@@ -426,6 +427,8 @@ export class NdiBroadcasterService {
 
     for (const channel of channels) {
       if (channel.targetType === 'ndi' && channel.autoStart && channel.enabled) {
+        // Autostart must never overwrite an output already opened by the operator.
+        if (this.activeStreams.has(channel.id) || this.pendingStarts.has(channel.id)) continue;
         await this.startBroadcast(ndiStreamConfig(channel));
       }
     }

@@ -63,6 +63,13 @@ describe('Bible secondary casting', () => {
     component.secondaryDestination.set('split');
     component.isSecondaryOnly.set(true);
     expect(component.hasSecondaryContent()).toBe(false);
+    expect(component.displayedLine()).toBe('Secondary');
+    component.navigateCastingHandler({ currentContent: { ...verse, number: 2, text: ['Current 2'] }, nextIndex: 2,
+      secondaryContent: payload.secondaryContent ? { ...payload.secondaryContent,
+        content: [{ ...verse, number: 2, text: ['Secondary 2'] }] } : undefined });
+    expect(component.displayedLine()).toBe('Secondary 2');
+    component.secondaryContents.set([]);
+    expect(component.displayedLine()).toBe('');
   });
 
   it('clamps opacity and preserves it when changing other settings', () => {

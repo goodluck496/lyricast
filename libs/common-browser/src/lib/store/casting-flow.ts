@@ -1,6 +1,7 @@
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { concat, EMPTY, from, Observable, of } from 'rxjs';
 import {
+  catchError,
   distinctUntilChanged,
   filter,
   map,
@@ -233,12 +234,20 @@ export function createCastingFlow<State>(options: CastingFlowOptions<State>) {
             onMainWindowProcId: (procId) => store.dispatch(AppActions.setProcId({
               procId, pageType: AppWindowTypes.CASTING,
             })),
+          })).pipe(catchError(error => {
+            console.error('[CastingFlow] Failed to open output channels', error);
+            return EMPTY;
           }));
         }
         bridge.send(APP_COMMON_ACTIONS.openPage, data);
         return of(undefined);
       }),
-      map(() => ({ type: '[CastingFlow] openPage sent' }))
+      // Existing renderers need fresh content after Stop even when Angular skips
+      // navigation to the same URL. New renderers also replay it on openedPage.
+      withLatestFrom(store.select(selectCastingProcess)),
+      map(([, process]) => process
+        ? startCastingAction(process) as Action
+        : { type: '[CastingFlow] openPage sent' })
     )
   );
 

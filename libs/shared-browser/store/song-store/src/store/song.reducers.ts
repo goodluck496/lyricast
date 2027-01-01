@@ -54,6 +54,7 @@ export const SongPageReducers = createReducer<SongPageState>(
     return {
       ...state,
       castingProcess: payload,
+      navigateState: null,
       castingAppearance: payload.appearance ?? state.castingAppearance,
     } satisfies SongPageState;
   }),

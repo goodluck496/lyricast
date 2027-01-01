@@ -1,6 +1,6 @@
 {
   "name": "LyriCast",
-  "version": "3.4.1",
+  "version": "3.4.3",
   "main": "./dist/apps/electron/main.js",
   "description": "Casting bible, songs and other to projector",
   "author": "goodluck496 <nikita.a.kalinin@gmail.com>",

@@ -7,6 +7,7 @@ import {
   OutputChannelConfig,
   OutputRole,
   OutputTargetType,
+  outputChannelPage,
 } from '@lyri-cast/common-electron';
 import { DEFAULT_CASTING_PAGE_CONFIG, WindowService } from './window.service';
 import { BehaviorSubject, Observable } from 'rxjs';
@@ -202,16 +203,7 @@ export class SettingsService {
       // Keep disconnected assignments: never send another channel to the operator screen.
       if (!targetDisplay && !isEmulated) continue;
 
-      let path = options.featurePath;
-      const queryParams: Record<string, string> = { channelId: channel.id };
-      if (channel.role === 'stage') {
-        path = ['stage-display'];
-      } else if (channel.role === 'secondary_bible') {
-        path = ['bible-feature', 'casting'];
-        queryParams['role'] = 'secondary_bible';
-      } else if (channel.role === 'lower_third') {
-        path = ['obs', channel.id];
-      }
+      const initialPage = outputChannelPage(channel, options.featurePath);
 
       const procId = await this.winSrv.electronContext.openWindow({
         ...DEFAULT_CASTING_PAGE_CONFIG,
@@ -221,7 +213,7 @@ export class SettingsService {
         channelId: channel.id,
         emulated: isEmulated,
         type: AppWindowTypes.CASTING,
-        initialPage: { path, queryParams },
+        initialPage,
       });
       if (channel.id === 'main') options.onMainWindowProcId?.(procId);
     }

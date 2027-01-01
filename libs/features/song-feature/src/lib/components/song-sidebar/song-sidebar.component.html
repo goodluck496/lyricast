@@ -81,22 +81,9 @@
         }
       } @else { <lyri-song-casting-preview class="preview-content-fill" /> }
     } @else {
-      <div class="sidebar-stage-preview preview-content-fill">
-        <div class="sidebar-stage-preview__header">
-          <span class="stage-tag"><i class="pi pi-desktop"></i> {{ 'common.casting.stageUpper' | translate }}</span>
-          <span class="stage-clock">{{ clockTime() }}</span>
-        </div>
-        <div class="sidebar-stage-preview__body">
-          <div
-            class="stage-current-line"
-            [innerHTML]="currentLyricText() || ('common.noText' | translate)"
-          ></div>
-        </div>
-        <div class="sidebar-stage-preview__footer">
-          <span class="next-label">{{ 'common.casting.nextUpper' | translate }}</span>
-          <span class="next-text" [innerHTML]="nextLyricText() || '—'"></span>
-        </div>
-      </div>
+      <lyri-stage-screen class="preview-content-fill" [currentText]="stageFrame().current"
+        [nextText]="stageFrame().next" [headerTitle]="stageTitle()" [clockTime]="clockTime()"
+        [slideIndicator]="stageFrame().total ? ((stageFrame().position + 1) + ' / ' + stageFrame().total) : ''" />
     }
   </div>
 

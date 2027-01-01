@@ -1,4 +1,4 @@
-# LyriCast v3.4.1 — Release Notes
+# LyriCast v3.4.3 — Release Notes
 
 ### 📖 Переводы Библии и справочники
 - исправлен приоритет перевода Библии, сброс ручного выбора при смене локали и изоляция поиска песен, чтобы синхронизация локализации соответствовала требованиям S4–S5
@@ -20,6 +20,7 @@
 - Настроена инфраструктура Playwright Electron API и изоляция тестового профиля, чтобы обеспечить воспроизводимый запуск e2e-тестов без изменения данных пользователя
 
 ### 🛠 Исправления и оптимизация
+- route casting channels to assigned displays and enable stage output
 - stabilize slide editor, media playback and casting
 - refine Pixi text editing and slide previews for v3.1.0
 - stabilize dev startup and package Windows x64

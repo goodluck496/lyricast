@@ -1,3 +1,5 @@
+import { stageSongFrame } from '@lyri-cast/common-browser';
+import { StageScreenComponent } from '@lyri-cast/ui-lib';
 import { songProgress } from '../pixi-song-player/song-pixi-frame';
 import { PixiSongControlsComponent } from '../pixi-song-player/pixi-song-controls.component';
 import { SongBlackoutService } from '../../services/song-blackout.service';
@@ -18,13 +20,15 @@ import { SongCastingPreviewComponent } from '../casting-preview/song-casting-pre
 import { NavigatorFeatureComponent } from '@lyri-cast/navigator-feature';
 import {
   selectCastingFrozen,
+  selectCastingProcess,
+  selectNavigateState,
   selectCastingPaused,
   SongActions,
   SongActionsEnum,
 } from '@lyri-cast/song-store';
 import { SongPageSelectService } from '../../pages/song-page/song-page-select.service';
 import { AppActions, I18nService, selectOpenedWindow, SidebarService, WindowService, SettingsService, BridgeService, Pages, DEFAULT_CASTING_PAGE_CONFIG, CastingAppearanceService, TranslatePipe } from '@lyri-cast/common-browser';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { AppWindowTypes, APP_COMMON_ACTIONS } from '@lyri-cast/common-electron';
 import { map, Observable, firstValueFrom, BehaviorSubject, combineLatest, take } from 'rxjs';
 import { skip, filter } from 'rxjs/operators';
@@ -52,6 +56,7 @@ import { snapshot } from '@lyri-cast/common';
   imports: [
     CommonModule,
     SongCastingPreviewComponent,
+    StageScreenComponent,
     PixiSongPlayerComponent,
     PixiSongControlsComponent,
     NavigatorFeatureComponent,
@@ -125,6 +130,22 @@ export class SongSidebarComponent {
         channels.some((c) => c.enabled && c.targetType === 'ndi')
       )
     );
+
+  private readonly stageProcess = toSignal(this.store.select(selectCastingProcess));
+  private readonly stageNavigate = toSignal(this.store.select(selectNavigateState));
+  private readonly stagePaused = toSignal(this.castingIsPaused$, { initialValue: true });
+  readonly stageFrame = computed(() => {
+    const process = this.stageProcess();
+    if (process && !this.stagePaused()) return stageSongFrame(process, this.stageNavigate());
+    return stageSongFrame({
+      song: this.songPageSelectSrv.selectedSong() ?? undefined,
+      lyrics: this.songPageSelectSrv.selectedLyricsForCasting(),
+      currentLyric: this.songPageSelectSrv.selectedLyric() ?? undefined,
+      fromIndex: this.currentLyricIndex() ?? 0,
+    });
+  });
+  readonly stageTitle = computed(() => (!this.stagePaused() ? this.stageProcess()?.song.title : null)
+    ?? this.songPageSelectSrv.selectedSong()?.title ?? '');
 
   readonly currentSongNumber = computed(() => this.songPageSelectSrv.selectedSong()?.number ?? null);
   readonly currentSongProgress = computed(() => songProgress(

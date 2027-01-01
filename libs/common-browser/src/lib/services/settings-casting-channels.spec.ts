@@ -46,6 +46,8 @@ describe('Casting output channel routing', () => {
     expect(openWindow).toHaveBeenCalledTimes(3);
     expect(openWindow).toHaveBeenCalledWith(expect.objectContaining({ channelId: 'bible-secondary', center: false,
       display: connected[2], initialPage: { path: ['bible-feature', 'casting'], queryParams: { channelId: 'bible-secondary', role: 'secondary_bible' } } }));
+    expect(openWindow).toHaveBeenCalledWith(expect.objectContaining({ channelId: 'stage',
+      initialPage: { path: ['bible-feature', 'casting'], queryParams: { channelId: 'stage', role: 'secondary_bible' } } }));
     expect(send).not.toHaveBeenCalled();
   });
 
